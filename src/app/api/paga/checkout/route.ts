@@ -4,6 +4,7 @@ import { buildCheckoutUrl, makePaymentReference } from "@/lib/paga/checkout";
 import {
   createPendingBooking,
   isBookingStoreConfigured,
+  missingBookingStoreVars,
 } from "@/lib/paga/bookings";
 import { isOrderType, quoteBooking } from "@/lib/booking/pricing";
 import { PAGA_CURRENCY } from "@/lib/paga/config";
@@ -49,8 +50,9 @@ export async function POST(req: Request) {
   if (!isBookingStoreConfigured()) {
     return NextResponse.json(
       {
-        error:
-          "Bookings cannot be recorded: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then run supabase/bookings.sql.",
+        error: `Bookings cannot be recorded. Missing in Vercel: ${missingBookingStoreVars().join(
+          ", "
+        )}. Set it, redeploy, then run supabase/bookings.sql.`,
       },
       { status: 503 }
     );

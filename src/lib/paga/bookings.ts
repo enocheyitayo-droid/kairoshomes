@@ -27,6 +27,20 @@ export function isBookingStoreConfigured(): boolean {
   return Boolean(SUPABASE_URL && SERVICE_ROLE_KEY);
 }
 
+/**
+ * Exactly which variables are absent.
+ *
+ * Named individually rather than listed together, so a message about a
+ * misconfigured deployment points at the one thing to fix instead of sending
+ * someone to re-check settings that are already correct.
+ */
+export function missingBookingStoreVars(): string[] {
+  const missing: string[] = [];
+  if (!SUPABASE_URL) missing.push("NEXT_PUBLIC_SUPABASE_URL");
+  if (!SERVICE_ROLE_KEY) missing.push("SUPABASE_SERVICE_ROLE_KEY");
+  return missing;
+}
+
 let cached: SupabaseClient | null = null;
 
 function admin(): SupabaseClient | null {
@@ -157,8 +171,9 @@ export async function listBookings(limit = 200): Promise<BookingsResult> {
   if (!db) {
     return {
       bookings: [],
-      error:
-        "Supabase is not configured on this deployment: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+      error: `Supabase is not configured on this deployment. Missing in Vercel: ${missingBookingStoreVars().join(
+        ", "
+      )}.`,
     };
   }
 
