@@ -2,9 +2,16 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArchArt } from "@/components/illustrations/arch-art";
 import { formatDate } from "@/lib/utils";
 import type { JournalPost } from "@/lib/types";
+
+const JOURNAL_IMAGES: Record<string, string> = {
+  "loft-twilight": "/images/marina.jpg",
+  "estate-amber": "/images/aldridge.jpg",
+  "villa-dusk": "/images/pinecrest.jpg",
+  "coastal-glow": "/images/hero-home.jpg",
+  "skyline-wire": "/images/hero-home.jpg",
+};
 
 export function JournalCard({ post, index = 0 }: { post: JournalPost; index?: number }) {
   return (
@@ -16,9 +23,12 @@ export function JournalCard({ post, index = 0 }: { post: JournalPost; index?: nu
     >
       <Link href={`/journal/${post.slug}`} className="group block">
         <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-hairline">
-          <div className="h-full w-full transition-transform duration-500 group-hover:scale-[1.03]">
-            <ArchArt variant={post.art} className="h-full w-full" />
-          </div>
+          <div
+            role="img"
+            aria-label="Modern home"
+            className="h-full w-full bg-cover bg-center transition-transform duration-700 group-hover:scale-[1.04]"
+            style={{ backgroundImage: `url('${JOURNAL_IMAGES[post.art]}')` }}
+          />
           <span className="absolute left-4 top-4 rounded-full bg-black/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur">
             {post.category}
           </span>

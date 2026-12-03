@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ArtVariant } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -297,8 +298,6 @@ const VARIANTS: Record<ArtVariant, (props: { id: string }) => React.ReactNode> =
   "skyline-wire": SkylineWire,
 };
 
-let instanceCounter = 0;
-
 export function ArchArt({
   variant,
   className,
@@ -306,8 +305,8 @@ export function ArchArt({
   variant: ArtVariant;
   className?: string;
 }) {
-  instanceCounter += 1;
-  const id = `${UID_PREFIX}-${variant}-${instanceCounter}`;
+  const reactId = useId().replace(/:/g, "");
+  const id = `${UID_PREFIX}-${variant}-${reactId}`;
   const Variant = VARIANTS[variant];
   return (
     <div className={cn("relative overflow-hidden", className)}>

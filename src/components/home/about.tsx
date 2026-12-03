@@ -28,7 +28,7 @@ export function About() {
             just direct, honest representation that lives or dies on getting
             it right.
           </p>
-          <ButtonLink href="/#contact" variant="secondary" className="mt-8">
+          <ButtonLink href="/contact" variant="secondary" className="mt-8">
             Our Philosophy
           </ButtonLink>
         </Reveal>

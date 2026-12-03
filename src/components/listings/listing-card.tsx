@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Heart, BedDouble, Bath, Ruler } from "lucide-react";
-import { ArchArt } from "@/components/illustrations/arch-art";
 import { ListingStatusBadge } from "@/components/ui/badge";
 import { formatCompactNumber, formatPrice } from "@/lib/utils";
+import { propertyImage } from "@/lib/property-images";
 import type { Listing } from "@/lib/types";
 
 export function ListingCard({ listing, index = 0 }: { listing: Listing; index?: number }) {
@@ -20,9 +20,12 @@ export function ListingCard({ listing, index = 0 }: { listing: Listing; index?: 
     >
       <Link href={`/listings/${listing.slug}`} className="block">
         <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-hairline">
-          <div className="h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.03]">
-            <ArchArt variant={listing.art} className="h-full w-full" />
-          </div>
+          <div
+            role="img"
+            aria-label={`${listing.title} exterior`}
+            className="h-full w-full bg-cover bg-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+            style={{ backgroundImage: `url('${propertyImage(listing.slug)}')` }}
+          />
           {listing.badge && (
             <span className="absolute left-4 top-4 rounded-full bg-accent px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-accent-ink">
               {listing.badge}

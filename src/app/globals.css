@@ -64,16 +64,16 @@
 
 html.day {
   /* Day (light editorial) */
-  --kh-surface: #faf9f6;
+  --kh-surface: #f8f7f3;
   --kh-surface-2: #ffffff;
   --kh-surface-3: #f1efe9;
-  --kh-ink: #111111;
-  --kh-ink-muted: #5b5b5f;
-  --kh-ink-faint: #8a8a8e;
-  --kh-hairline: rgba(0, 0, 0, 0.08);
-  --kh-accent: #f59e0b;
-  --kh-accent-2: #eab308;
-  --kh-accent-soft: rgba(245, 158, 11, 0.1);
+  --kh-ink: #18211d;
+  --kh-ink-muted: #5f6963;
+  --kh-ink-faint: #818982;
+  --kh-hairline: rgba(24, 33, 29, 0.12);
+  --kh-accent: #d6a13c;
+  --kh-accent-2: #bd8627;
+  --kh-accent-soft: rgba(214, 161, 60, 0.12);
   color-scheme: light;
 }
 

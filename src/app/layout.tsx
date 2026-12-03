@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full">
+    <html lang="en" className="day h-full">
       <body className="min-h-full flex flex-col bg-surface text-ink kh-noise antialiased">
         <ThemeProvider>
           <StoreHydration>

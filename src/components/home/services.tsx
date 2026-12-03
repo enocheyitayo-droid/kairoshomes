@@ -4,8 +4,6 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
-import { ArchArt } from "@/components/illustrations/arch-art";
-import type { ArtVariant } from "@/lib/types";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,7 +14,7 @@ const SERVICES: {
   description: string;
   cta: string;
   href: string;
-  art: ArtVariant;
+  image: string;
 }[] = [
   {
     tag: "Buying",
@@ -25,7 +23,7 @@ const SERVICES: {
       "From the first search to the final walkthrough, a buying strategy built around your budget, your must-haves, and the neighborhoods you actually want to live in.",
     cta: "Start your search",
     href: "/listings",
-    art: "villa-dusk",
+    image: "/images/pinecrest.jpg",
   },
   {
     tag: "Selling",
@@ -33,8 +31,8 @@ const SERVICES: {
     description:
       "Pricing strategy, professional staging guidance, and a marketing plan that puts your listing in front of buyers who are ready to move, not just looking.",
     cta: "Talk strategy",
-    href: "/#contact",
-    art: "estate-amber",
+    href: "/contact",
+    image: "/images/aldridge.jpg",
   },
   {
     tag: "Advisory",
@@ -42,8 +40,8 @@ const SERVICES: {
     description:
       "Market reports, renovation ROI, and portfolio advice for owners thinking several moves ahead &mdash; whether that's one home or a dozen.",
     cta: "Talk strategy",
-    href: "/#contact",
-    art: "coastal-glow",
+    href: "/contact",
+    image: "/images/marina.jpg",
   },
 ];
 
@@ -63,7 +61,12 @@ export function Services() {
               transition={{ duration: 0.5 }}
               className="absolute inset-0"
             >
-              <ArchArt variant={SERVICES[active].art} className="h-full w-full" />
+              <div
+                role="img"
+                aria-label={`${SERVICES[active].tag} property`}
+                className="h-full w-full bg-cover bg-center"
+                style={{ backgroundImage: `url('${SERVICES[active].image}')` }}
+              />
             </motion.div>
           </AnimatePresence>
         </Reveal>

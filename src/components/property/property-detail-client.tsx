@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useKairosStore } from "@/lib/store";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
-import { ArchArt } from "@/components/illustrations/arch-art";
 import { Gallery } from "./gallery";
 import { AmenitiesGrid } from "./amenities-grid";
 import { LocationCard } from "./location-card";
@@ -12,6 +11,7 @@ import { SummaryCard } from "./summary-card";
 import { BottomCallout } from "./bottom-callout";
 import { formatPrice } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/button";
+import { propertyImage } from "@/lib/property-images";
 
 export function PropertyDetailClient({ slug }: { slug: string }) {
   const listing = useKairosStore((s) => s.listings.find((l) => l.slug === slug));
@@ -33,8 +33,8 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   return (
     <div>
       <section className="relative isolate h-[70vh] min-h-[480px] overflow-hidden">
-        <ArchArt variant={listing.art} className="h-full w-full" />
-        <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/10 to-transparent" />
+        <div role="img" aria-label={`${listing.title} exterior`} className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('${propertyImage(listing.slug)}')` }} />
+        <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/15 to-black/15" />
         <Container className="absolute inset-x-0 bottom-0 pb-12">
           {listing.badge && (
             <span className="mb-4 inline-flex rounded-full bg-accent px-3 py-1 text-xs font-semibold uppercase tracking-wide text-accent-ink">
