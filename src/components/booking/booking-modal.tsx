@@ -2,46 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  CalendarClock,
-  CheckCircle2,
-  CreditCard,
-  Loader2,
-  Lock,
-  ShieldCheck,
-} from "lucide-react";
+import { Loader2, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/field";
-import { useKairosStore } from "@/lib/store";
-import { formatPrice, makeTransactionId } from "@/lib/utils";
-import type { Listing, OrderType, PaymentMethod } from "@/lib/types";
+import { formatPrice } from "@/lib/utils";
+import { BOOKING_TYPES } from "@/lib/booking/pricing";
+import type { Listing, OrderType } from "@/lib/types";
 
-const TYPE_CONFIG: Record<
-  OrderType,
-  { label: string; method: PaymentMethod; computeAmount: (price: number) => number; blurb: string }
-> = {
-  Viewing: {
-    label: "Book a walkthrough",
-    method: "Viewing Fee",
-    computeAmount: () => 250,
-    blurb: "A fully refundable fee that confirms your private walkthrough slot.",
-  },
-  "Reservation Order": {
-    label: "Pay a reservation / holding deposit",
-    method: "Reservation Deposit",
-    computeAmount: (price) => Math.max(5000, Math.round((price * 0.01) / 500) * 500),
-    blurb: "Holds the property off-market while your financing and paperwork clear.",
-  },
-  "Offer/Inquiry": {
-    label: "Submit an order / offer",
-    method: "Offer Earnest Money",
-    computeAmount: (price) => Math.max(10000, Math.round((price * 0.015) / 500) * 500),
-    blurb: "Earnest money accompanying your written offer, held in escrow.",
-  },
-};
-
-type Step = "details" | "payment" | "processing" | "confirmation";
+type Step = "details" | "review" | "redirecting";
 
 interface FormState {
   type: OrderType;
@@ -74,22 +43,19 @@ export function BookingModal({
 }) {
   const [step, setStep] = useState<Step>("details");
   const [form, setForm] = useState<FormState>(initialForm);
-  const [card, setCard] = useState({ number: "", name: "", expiry: "", cvc: "" });
-  const [reference, setReference] = useState<string | null>(null);
-  const [transactionId, setTransactionId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const addOrder = useKairosStore((s) => s.addOrder);
-  const addPayment = useKairosStore((s) => s.addPayment);
+  const config = BOOKING_TYPES[form.type];
 
-  const config = TYPE_CONFIG[form.type];
+  // Shown for information only. The server recomputes this figure when it
+  // creates the payment, so what the customer is charged never depends on
+  // anything the browser worked out or could tamper with.
   const amount = useMemo(() => config.computeAmount(listing.price), [config, listing.price]);
 
   function reset() {
     setStep("details");
     setForm(initialForm);
-    setCard({ number: "", name: "", expiry: "", cvc: "" });
-    setReference(null);
-    setTransactionId(null);
+    setError(null);
   }
 
   function handleClose() {
@@ -99,42 +65,49 @@ export function BookingModal({
 
   function handleDetailsSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setStep("payment");
+    setError(null);
+    setStep("review");
   }
 
-  function handlePaySubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setStep("processing");
+  async function handlePay() {
+    setError(null);
+    setStep("redirecting");
 
-    // Simulated Stripe-ready payment intent: { amount, currency, method, status }
-    window.setTimeout(() => {
-      const order = addOrder({
-        listingId: listing.id,
-        type: form.type,
-        clientName: form.name,
-        clientEmail: form.email,
-        clientPhone: form.phone,
-        notes: form.notes || undefined,
-        scheduledDate: new Date(`${form.date}T${form.time || "12:00"}:00`).toISOString(),
-        status: "New",
-        amount,
+    try {
+      const res = await fetch("/api/paga/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          listingId: listing.id,
+          orderType: form.type,
+          name: form.name,
+          email: form.email,
+          phone: form.phone,
+          notes: form.notes,
+          date: form.date,
+          time: form.time,
+        }),
       });
-      const txn = makeTransactionId();
-      addPayment({
-        transactionId: txn,
-        orderId: order.id,
-        listingId: listing.id,
-        clientName: form.name,
-        amount,
-        method: config.method,
-        status: "Paid",
-        date: new Date().toISOString(),
-        cardLast4: card.number.replace(/\D/g, "").slice(-4) || "0000",
-      });
-      setReference(order.reference);
-      setTransactionId(txn);
-      setStep("confirmation");
-    }, 1400);
+
+      const data = (await res.json().catch(() => ({}))) as {
+        checkoutUrl?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.checkoutUrl) {
+        setError(data.error ?? "Could not start the payment. Please try again.");
+        setStep("review");
+        return;
+      }
+
+      // Hand the customer over to Paga's hosted page. They come back to
+      // /api/paga/return, which confirms the payment with Paga before anything
+      // is treated as settled.
+      window.location.href = data.checkoutUrl;
+    } catch {
+      setError("Could not reach the payment service. Check your connection.");
+      setStep("review");
+    }
   }
 
   return (
@@ -164,7 +137,7 @@ export function BookingModal({
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value as OrderType })}
                 >
-                  {Object.entries(TYPE_CONFIG).map(([key, cfg]) => (
+                  {Object.entries(BOOKING_TYPES).map(([key, cfg]) => (
                     <option key={key} value={key}>
                       {cfg.label}
                     </option>
@@ -199,7 +172,7 @@ export function BookingModal({
                   <Label>Full name</Label>
                   <Input
                     required
-                    placeholder="Jordan Avery"
+                    placeholder="Adaeze Okonkwo"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                   />
@@ -209,7 +182,7 @@ export function BookingModal({
                   <Input
                     required
                     type="email"
-                    placeholder="jordan@email.com"
+                    placeholder="adaeze@email.com"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                   />
@@ -219,7 +192,7 @@ export function BookingModal({
                 <Label>Phone</Label>
                 <Input
                   required
-                  placeholder="+1 (555) 000-0000"
+                  placeholder="+234 801 234 5678"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 />
@@ -240,13 +213,12 @@ export function BookingModal({
             </motion.form>
           )}
 
-          {step === "payment" && (
-            <motion.form
-              key="payment"
+          {step === "review" && (
+            <motion.div
+              key="review"
               initial={{ opacity: 0, x: 16 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -16 }}
-              onSubmit={handlePaySubmit}
               className="space-y-5"
             >
               <button
@@ -256,148 +228,56 @@ export function BookingModal({
               >
                 &larr; Back
               </button>
-              <h3 className="font-display text-2xl">Checkout</h3>
+              <h3 className="font-display text-2xl">Confirm and pay</h3>
 
-              <div className="rounded-xl border border-hairline bg-surface-3 p-4 text-sm">
+              <div className="space-y-3 rounded-xl border border-hairline bg-surface-3 p-4 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-ink-muted">{config.method}</span>
                   <span className="font-medium">{formatPrice(amount)}</span>
                 </div>
-                <div className="mt-2 flex items-center justify-between border-t border-hairline pt-2 text-ink-muted">
-                  <span>Processing fee</span>
-                  <span>₦0</span>
+                <div className="flex items-center justify-between border-t border-hairline pt-3 text-ink-muted">
+                  <span>Property</span>
+                  <span className="text-right font-medium text-ink">{listing.title}</span>
                 </div>
-                <div className="mt-2 flex items-center justify-between border-t border-hairline pt-2 font-display text-base">
+                <div className="flex items-center justify-between text-ink-muted">
+                  <span>Scheduled</span>
+                  <span className="font-medium text-ink">
+                    {form.date} at {form.time || "12:00"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-hairline pt-3 font-display text-base">
                   <span>Total due today</span>
                   <span className="text-accent">{formatPrice(amount)}</span>
                 </div>
               </div>
 
-              <div>
-                <Label>Card number</Label>
-                <div className="relative">
-                  <CreditCard className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-                  <Input
-                    required
-                    inputMode="numeric"
-                    maxLength={19}
-                    placeholder="4242 4242 4242 4242"
-                    className="pl-9"
-                    value={card.number}
-                    onChange={(e) =>
-                      setCard({
-                        ...card,
-                        number: e.target.value
-                          .replace(/[^\d]/g, "")
-                          .replace(/(.{4})/g, "$1 ")
-                          .trim(),
-                      })
-                    }
-                  />
-                </div>
-              </div>
-              <div>
-                <Label>Name on card</Label>
-                <Input
-                  required
-                  placeholder={form.name || "Jordan Avery"}
-                  value={card.name}
-                  onChange={(e) => setCard({ ...card, name: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>Expiry</Label>
-                  <Input
-                    required
-                    placeholder="MM/YY"
-                    maxLength={5}
-                    value={card.expiry}
-                    onChange={(e) => setCard({ ...card, expiry: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <Label>CVC</Label>
-                  <Input
-                    required
-                    placeholder="123"
-                    maxLength={4}
-                    inputMode="numeric"
-                    value={card.cvc}
-                    onChange={(e) => setCard({ ...card, cvc: e.target.value.replace(/\D/g, "") })}
-                  />
-                </div>
-              </div>
+              {error && (
+                <p className="flex items-start gap-2 rounded-xl border border-hairline bg-surface-3 p-3 text-xs text-ink">
+                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  <span>{error}</span>
+                </p>
+              )}
 
-              <Button type="submit" size="lg" className="w-full">
-                <Lock className="h-4 w-4" /> Pay {formatPrice(amount)}
+              <Button onClick={handlePay} size="lg" className="w-full">
+                <Lock className="h-4 w-4" /> Pay {formatPrice(amount)} with Paga
               </Button>
               <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-faint">
-                <ShieldCheck className="h-3.5 w-3.5" /> Simulated checkout &middot; Stripe-ready intent
-                structure &middot; no real charge is made
+                <ShieldCheck className="h-3.5 w-3.5" /> You&rsquo;ll finish on Paga&rsquo;s secure
+                page &middot; card, transfer, USSD or Paga wallet
               </p>
-            </motion.form>
+            </motion.div>
           )}
 
-          {step === "processing" && (
+          {step === "redirecting" && (
             <motion.div
-              key="processing"
+              key="redirecting"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="flex flex-col items-center justify-center gap-4 py-24 text-center"
             >
               <Loader2 className="h-8 w-8 animate-spin text-accent" />
-              <p className="text-sm text-ink-muted">Confirming your payment&hellip;</p>
-            </motion.div>
-          )}
-
-          {step === "confirmation" && (
-            <motion.div
-              key="confirmation"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center gap-4 py-8 text-center"
-            >
-              <CheckCircle2 className="h-12 w-12 text-ok" />
-              <h3 className="font-display text-2xl">You&rsquo;re all set.</h3>
-              <p className="max-w-sm text-sm text-ink-muted">
-                A confirmation has been sent to {form.email}. Your reference
-                number is below &mdash; keep it for your records.
-              </p>
-
-              <div className="mt-2 w-full space-y-3 rounded-xl border border-hairline bg-surface-3 p-5 text-left text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-ink-muted">Order reference</span>
-                  <span className="font-mono font-medium">{reference}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-ink-muted">Transaction ID</span>
-                  <span className="font-mono font-medium">{transactionId}</span>
-                </div>
-                <div className="flex items-center justify-between border-t border-hairline pt-3">
-                  <span className="text-ink-muted">{config.method}</span>
-                  <span className="font-medium">{formatPrice(amount)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-ink-muted">Status</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-ok">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Paid
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                    <CalendarClock className="h-3.5 w-3.5" /> Scheduled
-                  </span>
-                  <span className="font-medium">
-                    {form.date} at {form.time}
-                  </span>
-                </div>
-              </div>
-
-              <Button onClick={handleClose} size="lg" className="mt-2 w-full">
-                Done
-              </Button>
+              <p className="text-sm text-ink-muted">Taking you to Paga&hellip;</p>
             </motion.div>
           )}
         </AnimatePresence>

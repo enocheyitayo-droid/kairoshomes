@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useKairosStore } from "@/lib/store";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
 import { ListingCard } from "@/components/listings/listing-card";
 import { ListingFilters, type Filters } from "@/components/listings/listing-filters";
+import { PaymentStatusBanner } from "@/components/booking/payment-status-banner";
 
 export default function ListingsPage() {
   const listings = useKairosStore((s) => s.listings);
@@ -46,6 +47,12 @@ export default function ListingsPage() {
   return (
     <div className="py-16 lg:py-20">
       <Container>
+        {/* Reads ?payment= from the Paga return redirect. Suspense-wrapped
+            because useSearchParams opts the subtree out of static rendering. */}
+        <Suspense fallback={null}>
+          <PaymentStatusBanner />
+        </Suspense>
+
         <Reveal className="max-w-2xl">
           <span className="text-xs font-semibold uppercase tracking-wider text-accent">
             All Listings
