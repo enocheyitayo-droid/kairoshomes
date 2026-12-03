@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/field";
 import { useKairosStore } from "@/lib/store";
 import { formatPrice, makeTransactionId } from "@/lib/utils";
+import { initiatePagaPayment, isPagaEnabled } from "@/lib/paga";
 import type { Listing, OrderType, PaymentMethod } from "@/lib/types";
 
 const TYPE_CONFIG: Record<
@@ -24,19 +25,21 @@ const TYPE_CONFIG: Record<
   Viewing: {
     label: "Book a walkthrough",
     method: "Viewing Fee",
-    computeAmount: () => 250,
+    computeAmount: () => 25000, // ₦25,000 fully-refundable booking fee
     blurb: "A fully refundable fee that confirms your private walkthrough slot.",
   },
   "Reservation Order": {
     label: "Pay a reservation / holding deposit",
     method: "Reservation Deposit",
-    computeAmount: (price) => Math.max(5000, Math.round((price * 0.01) / 500) * 500),
+    // 1% of list price, minimum ₦500,000, rounded to the nearest ₦50,000
+    computeAmount: (price) => Math.max(500000, Math.round((price * 0.01) / 50000) * 50000),
     blurb: "Holds the property off-market while your financing and paperwork clear.",
   },
   "Offer/Inquiry": {
     label: "Submit an order / offer",
     method: "Offer Earnest Money",
-    computeAmount: (price) => Math.max(10000, Math.round((price * 0.015) / 500) * 500),
+    // 1.5% of list price, minimum ₦1,000,000
+    computeAmount: (price) => Math.max(1000000, Math.round((price * 0.015) / 50000) * 50000),
     blurb: "Earnest money accompanying your written offer, held in escrow.",
   },
 };
@@ -90,6 +93,8 @@ export function BookingModal({
     setCard({ number: "", name: "", expiry: "", cvc: "" });
     setReference(null);
     setTransactionId(null);
+    setPagaInstructions(null);
+    setPayError(null);
   }
 
   function handleClose() {
@@ -97,44 +102,96 @@ export function BookingModal({
     setTimeout(reset, 300);
   }
 
-  function handleDetailsSubmit(e: React.FormEvent) {
+  const [payError, setPayError] = useState<string | null>(null);
+
+  const [pagaInstructions, setPagaInstructions] = useState<{
+    reference: string;
+    amount: number;
+    note: string;
+  } | null>(null);
+
+  async function handleDetailsSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setPayError(null);
+
+    // Paga is a server-signed redirect flow — if a paymentUrl comes back,
+    // the customer leaves the site to finish the payment on Paga's page;
+    // if only instructions come back (bank transfer / USSD), we show those.
+    // Either way the authoritative status comes later via the webhook, so
+    // we optimistically create the order record now and let the webhook
+    // promote its payment status in the database.
+    if (isPagaEnabled()) {
+      setStep("processing");
+      try {
+        const res = await initiatePagaPayment({
+          amountNaira: amount,
+          email: form.email,
+          name: form.name,
+          phone: form.phone,
+          listingId: listing.id,
+          listingTitle: listing.title,
+          orderType: form.type,
+          scheduledDate: form.date,
+          scheduledTime: form.time,
+        });
+
+        // Always record the order locally so you see it in the dashboard
+        finaliseOrder(res.reference, "paga");
+
+        if (res.paymentUrl) {
+          // Hosted checkout — send them to Paga to pay
+          window.location.href = res.paymentUrl;
+        } else if (res.instructions) {
+          setPagaInstructions({
+            reference: res.reference,
+            amount: res.instructions.amount,
+            note: res.instructions.note,
+          });
+          // Stay on confirmation step; finaliseOrder already set step to "confirmation"
+        }
+      } catch (err) {
+        setPayError(err instanceof Error ? err.message : "Payment could not be started");
+        setStep("details");
+      }
+      return;
+    }
+
     setStep("payment");
+  }
+
+  function finaliseOrder(externalRef: string, source: "paga" | "demo") {
+    const order = addOrder({
+      listingId: listing.id,
+      type: form.type,
+      clientName: form.name,
+      clientEmail: form.email,
+      clientPhone: form.phone,
+      notes: form.notes || undefined,
+      scheduledDate: new Date(`${form.date}T${form.time || "12:00"}:00`).toISOString(),
+      status: "New",
+      amount,
+    });
+    const txn = source === "paga" ? externalRef : makeTransactionId();
+    addPayment({
+      transactionId: txn,
+      orderId: order.id,
+      listingId: listing.id,
+      clientName: form.name,
+      amount,
+      method: config.method,
+      status: "Paid",
+      date: new Date().toISOString(),
+      cardLast4: source === "demo" ? card.number.replace(/\D/g, "").slice(-4) || "0000" : "----",
+    });
+    setReference(order.reference);
+    setTransactionId(txn);
+    setStep("confirmation");
   }
 
   function handlePaySubmit(e: React.FormEvent) {
     e.preventDefault();
     setStep("processing");
-
-    // Simulated Stripe-ready payment intent: { amount, currency, method, status }
-    window.setTimeout(() => {
-      const order = addOrder({
-        listingId: listing.id,
-        type: form.type,
-        clientName: form.name,
-        clientEmail: form.email,
-        clientPhone: form.phone,
-        notes: form.notes || undefined,
-        scheduledDate: new Date(`${form.date}T${form.time || "12:00"}:00`).toISOString(),
-        status: "New",
-        amount,
-      });
-      const txn = makeTransactionId();
-      addPayment({
-        transactionId: txn,
-        orderId: order.id,
-        listingId: listing.id,
-        clientName: form.name,
-        amount,
-        method: config.method,
-        status: "Paid",
-        date: new Date().toISOString(),
-        cardLast4: card.number.replace(/\D/g, "").slice(-4) || "0000",
-      });
-      setReference(order.reference);
-      setTransactionId(txn);
-      setStep("confirmation");
-    }, 1400);
+    window.setTimeout(() => finaliseOrder(makeTransactionId(), "demo"), 1400);
   }
 
   return (
@@ -234,9 +291,17 @@ export function BookingModal({
                 />
               </div>
 
+              {payError && (
+                <p className="text-sm text-red-400">{payError}</p>
+              )}
               <Button type="submit" size="lg" className="w-full">
-                Continue to payment &mdash; {formatPrice(amount)}
+                {isPagaEnabled() ? "Pay with Paga" : "Continue to payment"} &mdash; {formatPrice(amount)}
               </Button>
+              {isPagaEnabled() && (
+                <p className="text-center text-xs text-ink-faint">
+                  Secure payment via Paga — bank transfer, USSD, or Paga wallet.
+                </p>
+              )}
             </motion.form>
           )}
 
@@ -265,7 +330,7 @@ export function BookingModal({
                 </div>
                 <div className="mt-2 flex items-center justify-between border-t border-hairline pt-2 text-ink-muted">
                   <span>Processing fee</span>
-                  <span>$0</span>
+                  <span>₦0</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between border-t border-hairline pt-2 font-display text-base">
                   <span>Total due today</span>
@@ -360,11 +425,21 @@ export function BookingModal({
               className="flex flex-col items-center gap-4 py-8 text-center"
             >
               <CheckCircle2 className="h-12 w-12 text-ok" />
-              <h3 className="font-display text-2xl">You&rsquo;re all set.</h3>
+              <h3 className="font-display text-2xl">
+                {pagaInstructions ? "Almost there." : "You’re all set."}
+              </h3>
               <p className="max-w-sm text-sm text-ink-muted">
-                A confirmation has been sent to {form.email}. Your reference
-                number is below &mdash; keep it for your records.
+                {pagaInstructions
+                  ? "Your order is reserved. Complete payment using the details below — your status will update automatically once Paga confirms."
+                  : `A confirmation has been sent to ${form.email}. Your reference number is below — keep it for your records.`}
               </p>
+
+              {pagaInstructions && (
+                <div className="w-full space-y-2 rounded-xl border border-accent/40 bg-accent/10 p-4 text-left text-sm">
+                  <p className="font-medium text-accent">Paga payment instructions</p>
+                  <p className="text-ink-muted">{pagaInstructions.note}</p>
+                </div>
+              )}
 
               <div className="mt-2 w-full space-y-3 rounded-xl border border-hairline bg-surface-3 p-5 text-left text-sm">
                 <div className="flex items-center justify-between">

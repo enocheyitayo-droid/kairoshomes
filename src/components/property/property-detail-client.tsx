@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useKairosStore } from "@/lib/store";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
+import { ListingPhoto } from "@/components/ui/photo";
 import { Gallery } from "./gallery";
 import { AmenitiesGrid } from "./amenities-grid";
 import { LocationCard } from "./location-card";
@@ -11,7 +12,6 @@ import { SummaryCard } from "./summary-card";
 import { BottomCallout } from "./bottom-callout";
 import { formatPrice } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/button";
-import { propertyImage } from "@/lib/property-images";
 
 export function PropertyDetailClient({ slug }: { slug: string }) {
   const listing = useKairosStore((s) => s.listings.find((l) => l.slug === slug));
@@ -33,8 +33,15 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   return (
     <div>
       <section className="relative isolate h-[70vh] min-h-[480px] overflow-hidden">
-        <div role="img" aria-label={`${listing.title} exterior`} className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('${propertyImage(listing.slug)}')` }} />
-        <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/15 to-black/15" />
+        <ListingPhoto
+          src={listing.image}
+          slug={listing.slug}
+          art={listing.art}
+          alt={listing.title}
+          className="h-full w-full"
+          priority
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/10 to-transparent" />
         <Container className="absolute inset-x-0 bottom-0 pb-12">
           {listing.badge && (
             <span className="mb-4 inline-flex rounded-full bg-accent px-3 py-1 text-xs font-semibold uppercase tracking-wide text-accent-ink">
@@ -42,11 +49,16 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
             </span>
           )}
           <h1 className="font-display text-4xl tracking-tight sm:text-6xl">{listing.title}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-4 text-ink-muted">
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-ink-muted">
             <span>{listing.location}</span>
+            <span className="rounded-full bg-black/40 px-2.5 py-0.5 text-xs text-white backdrop-blur">
+              {listing.propertyType} · {listing.listingType}
+            </span>
             <span className="hidden sm:inline">&middot;</span>
             <span className="font-display text-xl text-accent sm:hidden">
               {formatPrice(listing.price)}
+              {listing.listingType === "For Rent" && <span className="text-xs text-ink-faint">/yr</span>}
+              {listing.listingType === "Short Let" && <span className="text-xs text-ink-faint">/night</span>}
             </span>
           </div>
         </Container>
@@ -68,7 +80,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
           </Reveal>
 
           <Reveal>
-            <Gallery rooms={listing.rooms} art={listing.art} />
+            <Gallery rooms={listing.rooms} art={listing.art} slug={listing.slug} photos={listing.photos} />
           </Reveal>
         </div>
 

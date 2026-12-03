@@ -12,6 +12,8 @@ export default function ListingsPage() {
   const [filters, setFilters] = useState<Filters>({
     query: "",
     status: "All",
+    listingType: "All",
+    propertyType: "All",
     beds: "Any",
     sort: "newest",
   });
@@ -23,8 +25,10 @@ export default function ListingsPage() {
         l.title.toLowerCase().includes(filters.query.toLowerCase()) ||
         l.location.toLowerCase().includes(filters.query.toLowerCase());
       const matchesStatus = filters.status === "All" || l.status === filters.status;
+      const matchesListingType = filters.listingType === "All" || l.listingType === filters.listingType;
+      const matchesPropertyType = filters.propertyType === "All" || l.propertyType === filters.propertyType;
       const matchesBeds = filters.beds === "Any" || l.beds >= filters.beds;
-      return matchesQuery && matchesStatus && matchesBeds;
+      return matchesQuery && matchesStatus && matchesListingType && matchesPropertyType && matchesBeds;
     });
 
     result = [...result].sort((a, b) => {

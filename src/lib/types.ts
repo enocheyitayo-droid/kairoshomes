@@ -1,4 +1,36 @@
-export type ListingStatus = "For Sale" | "Featured" | "Under Contract" | "Sold";
+export type ListingStatus = "Available" | "Featured" | "Under Contract" | "Sold" | "Rented";
+
+export type PropertyType =
+  | "Apartment"
+  | "House"
+  | "Duplex"
+  | "Penthouse"
+  | "Terrace"
+  | "Land"
+  | "Office"
+  | "Commercial";
+
+export type ListingType = "For Sale" | "For Rent" | "Short Let";
+
+export const ALL_PROPERTY_TYPES: PropertyType[] = [
+  "Apartment",
+  "House",
+  "Duplex",
+  "Penthouse",
+  "Terrace",
+  "Land",
+  "Office",
+  "Commercial",
+];
+
+export const ALL_LISTING_TYPES: ListingType[] = ["For Sale", "For Rent", "Short Let"];
+export const ALL_LISTING_STATUSES: ListingStatus[] = [
+  "Available",
+  "Featured",
+  "Under Contract",
+  "Sold",
+  "Rented",
+];
 
 export type ArtVariant =
   | "villa-dusk"
@@ -34,6 +66,24 @@ export interface Listing {
   baths: number;
   sqft: number;
   art: ArtVariant;
+  /** Property category (Apartment, House, etc.) for filtering & search. */
+  propertyType: PropertyType;
+  /** Sale / Rent / Short-Let — orthogonal to status, drives the price label. */
+  listingType: ListingType;
+  /**
+   * Optional real photo URL (local /public path or any https URL) for the
+   * hero/card image. When unset, Photo components also try a conventional
+   * local path (/images/listings/<slug>/cover.jpg) before falling back to
+   * the hand-drawn illustration -- see src/components/ui/photo.tsx.
+   */
+  image?: string;
+  /**
+   * Optional gallery of additional photos, in the order they should appear.
+   * Each is an http(s) URL or a /public path. When present, the property
+   * detail page uses these in the gallery; when empty, the gallery falls
+   * back to the per-room illustrations as before.
+   */
+  photos?: string[];
   badge?: "NEW" | "FEATURED";
   description: string;
   amenities: string[];

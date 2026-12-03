@@ -5,18 +5,33 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const currencyFormatter = new Intl.NumberFormat("en-US", {
+// Nigerian Naira — Intl's "NGN" symbol is "NGN" on some Node locales, so we
+// swap in the proper ₦ sign to keep the display tight and recognisable.
+const nairaFormatter = new Intl.NumberFormat("en-NG", {
   style: "currency",
-  currency: "USD",
+  currency: "NGN",
   maximumFractionDigits: 0,
 });
 
 export function formatPrice(value: number) {
-  return currencyFormatter.format(value);
+  return nairaFormatter.format(value).replace("NGN", "₦").replace(/\s+/g, "");
 }
 
+/**
+ * Compact numbers (likes, orders count, etc.) — not currency. Keeps the
+ * "6.4K" style but uses the UK/NG locale so the thousand separator matches.
+ */
 export function formatCompactNumber(value: number) {
-  return new Intl.NumberFormat("en-US", { notation: "compact" }).format(value);
+  return new Intl.NumberFormat("en-NG", { notation: "compact" }).format(value);
+}
+
+/** Compact currency variant for KPI tiles ("₦250M", "₦40M"). */
+export function formatPriceCompact(value: number) {
+  const compact = new Intl.NumberFormat("en-NG", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(value);
+  return `₦${compact}`;
 }
 
 export function formatDate(iso: string) {

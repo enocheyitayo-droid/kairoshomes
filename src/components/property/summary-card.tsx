@@ -12,7 +12,14 @@ export function SummaryCard({ listing }: { listing: Listing }) {
 
   return (
     <div className="sticky top-28 rounded-2xl border border-hairline bg-surface-2 p-6">
-      <p className="font-display text-3xl text-accent">{formatPrice(listing.price)}</p>
+      <p className="font-display text-3xl text-accent">
+        {formatPrice(listing.price)}
+        {listing.listingType === "For Rent" && <span className="text-sm text-ink-faint"> /yr</span>}
+        {listing.listingType === "Short Let" && <span className="text-sm text-ink-faint"> /night</span>}
+      </p>
+      <p className="mt-1 text-xs uppercase tracking-wide text-ink-faint">
+        {listing.propertyType} · {listing.listingType}
+      </p>
       <div className="mt-5 grid grid-cols-2 gap-4 text-sm">
         <div className="flex items-center gap-2 text-ink-muted">
           <BedDouble className="h-4 w-4" /> {listing.beds} Bedrooms

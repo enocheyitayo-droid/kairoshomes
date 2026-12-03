@@ -22,10 +22,10 @@ export function Footer() {
             Get Started
           </h4>
           <ul className="space-y-3 text-sm text-ink-muted">
-            <li><Link href="/about" className="hover:text-ink">About</Link></li>
-            <li><Link href="/services" className="hover:text-ink">Services</Link></li>
+            <li><Link href="/#about" className="hover:text-ink">About</Link></li>
+            <li><Link href="/#services" className="hover:text-ink">Services</Link></li>
             <li><Link href="/journal" className="hover:text-ink">Journal</Link></li>
-            <li><Link href="/contact" className="hover:text-ink">Contact</Link></li>
+            <li><Link href="/#contact" className="hover:text-ink">Contact</Link></li>
             <li><Link href="/dashboard" className="hover:text-ink">Dashboard</Link></li>
           </ul>
         </div>

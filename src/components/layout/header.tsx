@@ -2,23 +2,21 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { Logo } from "./logo";
+import { ThemeToggle } from "./theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 
 const NAV_LINKS = [
-  { label: "About", href: "/about" },
+  { label: "About", href: "/#about" },
   { label: "Listings", href: "/listings" },
-  { label: "Services", href: "/services" },
+  { label: "Services", href: "/#services" },
   { label: "Journal", href: "/journal" },
 ];
 
 export function Header() {
-  const pathname = usePathname();
-  const isHome = pathname === "/";
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -34,8 +32,8 @@ export function Header() {
       initial={{ y: -30, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] as const }}
-      className={`sticky top-0 z-50 transition-colors duration-300 ${isHome ? "-mb-20" : ""} ${
-        scrolled ? "bg-surface/85 backdrop-blur-xl border-b border-hairline" : "bg-transparent"
+      className={`sticky top-0 z-50 transition-colors duration-300 ${
+        scrolled ? "bg-surface/80 backdrop-blur-md border-b border-hairline" : "bg-transparent"
       }`}
     >
       <Container className="flex h-20 items-center justify-between py-3.5">
@@ -54,7 +52,8 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <ButtonLink size="sm" href="/contact">
+          <ThemeToggle />
+          <ButtonLink size="sm" href="/#contact">
             Contact
           </ButtonLink>
         </div>
@@ -86,8 +85,9 @@ export function Header() {
                 {link.label}
               </Link>
             ))}
-            <div className="flex items-center justify-end pt-2">
-              <ButtonLink size="sm" href="/contact" onClick={() => setMobileOpen(false)}>
+            <div className="flex items-center justify-between pt-2">
+              <ThemeToggle />
+              <ButtonLink size="sm" href="/#contact" onClick={() => setMobileOpen(false)}>
                 Contact
               </ButtonLink>
             </div>

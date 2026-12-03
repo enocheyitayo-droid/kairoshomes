@@ -4,6 +4,8 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
+import { ArchArt } from "@/components/illustrations/arch-art";
+import type { ArtVariant } from "@/lib/types";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -14,7 +16,7 @@ const SERVICES: {
   description: string;
   cta: string;
   href: string;
-  image: string;
+  art: ArtVariant;
 }[] = [
   {
     tag: "Buying",
@@ -23,7 +25,7 @@ const SERVICES: {
       "From the first search to the final walkthrough, a buying strategy built around your budget, your must-haves, and the neighborhoods you actually want to live in.",
     cta: "Start your search",
     href: "/listings",
-    image: "/images/pinecrest.jpg",
+    art: "villa-dusk",
   },
   {
     tag: "Selling",
@@ -31,8 +33,8 @@ const SERVICES: {
     description:
       "Pricing strategy, professional staging guidance, and a marketing plan that puts your listing in front of buyers who are ready to move, not just looking.",
     cta: "Talk strategy",
-    href: "/contact",
-    image: "/images/aldridge.jpg",
+    href: "/#contact",
+    art: "estate-amber",
   },
   {
     tag: "Advisory",
@@ -40,8 +42,8 @@ const SERVICES: {
     description:
       "Market reports, renovation ROI, and portfolio advice for owners thinking several moves ahead &mdash; whether that's one home or a dozen.",
     cta: "Talk strategy",
-    href: "/contact",
-    image: "/images/marina.jpg",
+    href: "/#contact",
+    art: "coastal-glow",
   },
 ];
 
@@ -61,12 +63,7 @@ export function Services() {
               transition={{ duration: 0.5 }}
               className="absolute inset-0"
             >
-              <div
-                role="img"
-                aria-label={`${SERVICES[active].tag} property`}
-                className="h-full w-full bg-cover bg-center"
-                style={{ backgroundImage: `url('${SERVICES[active].image}')` }}
-              />
+              <ArchArt variant={SERVICES[active].art} className="h-full w-full" />
             </motion.div>
           </AnimatePresence>
         </Reveal>
