@@ -37,6 +37,25 @@ function str(value: unknown): string {
 }
 
 export async function POST(req: Request) {
+  // Any unexpected throw below would otherwise reach the client as an HTML
+  // error page, which the browser cannot parse as JSON — leaving the customer
+  // with a generic "could not start the payment" and nothing to act on.
+  try {
+    return await handleCheckout(req);
+  } catch (err) {
+    console.error("[paga] checkout threw", err);
+    return NextResponse.json(
+      {
+        error: `Payment could not be started: ${
+          err instanceof Error ? err.message : "unexpected server error"
+        }`,
+      },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleCheckout(req: Request) {
   if (!isPagaConfigured()) {
     return NextResponse.json(
       {

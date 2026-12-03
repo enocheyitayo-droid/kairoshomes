@@ -31,10 +31,44 @@ export const PAGA_SECRET_KEY = process.env.PAGA_SECRET_KEY;
 export const PAGA_HASH_KEY = process.env.PAGA_HASH_KEY;
 export const PAGA_CURRENCY = process.env.PAGA_CURRENCY ?? "NGN";
 
-/** Base origin of Paga's checkout host, with any trailing slash removed. */
-export const PAGA_CHECKOUT_BASE = (
-  process.env.PAGA_CHECKOUT_URL ?? "https://beta-checkout.paga.com"
-).replace(/\/+$/, "");
+const DEFAULT_CHECKOUT_BASE = "https://beta-checkout.paga.com";
+
+/**
+ * Base origin of Paga's checkout host, with any trailing slash removed.
+ *
+ * A value that is not a usable absolute URL is discarded in favour of the
+ * default rather than carried forward. Left alone it would reach `new URL()`
+ * and throw there, surfacing as an opaque 500 at the moment a customer
+ * presses Pay — far from the misconfigured variable that caused it.
+ */
+function resolveCheckoutBase(): string {
+  const raw = process.env.PAGA_CHECKOUT_URL?.trim();
+  if (!raw) return DEFAULT_CHECKOUT_BASE;
+
+  const trimmed = raw.replace(/\/+$/, "");
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      throw new Error(`unsupported protocol ${parsed.protocol}`);
+    }
+    return trimmed;
+  } catch {
+    console.error(
+      `[paga] PAGA_CHECKOUT_URL is not a valid absolute URL (${JSON.stringify(
+        raw
+      )}). It needs the scheme, e.g. "https://beta-checkout.paga.com". Falling back to ${DEFAULT_CHECKOUT_BASE}.`
+    );
+    return DEFAULT_CHECKOUT_BASE;
+  }
+}
+
+export const PAGA_CHECKOUT_BASE = resolveCheckoutBase();
+
+/** True when PAGA_CHECKOUT_URL was set but unusable, so routes can say so. */
+export function checkoutUrlIsMisconfigured(): boolean {
+  const raw = process.env.PAGA_CHECKOUT_URL?.trim();
+  return Boolean(raw) && PAGA_CHECKOUT_BASE !== raw!.replace(/\/+$/, "");
+}
 
 /**
  * True when every credential Checkout needs is present. Routes return 503 and

@@ -95,7 +95,12 @@ export function BookingModal({
       };
 
       if (!res.ok || !data.checkoutUrl) {
-        setError(data.error ?? "Could not start the payment. Please try again.");
+        // Include the status when the server sent no reason of its own, so a
+        // failure is always traceable to a response rather than vanishing
+        // into an unqualified "try again".
+        setError(
+          data.error ?? `Could not start the payment (server returned ${res.status}).`
+        );
         setStep("review");
         return;
       }
