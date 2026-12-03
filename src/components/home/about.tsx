@@ -3,7 +3,7 @@
 import { Reveal } from "@/components/ui/reveal";
 import { Container } from "@/components/ui/container";
 import { ButtonLink } from "@/components/ui/button";
-import { ArchArt } from "@/components/illustrations/arch-art";
+import { BrandLockup } from "@/components/brand/brand-logo";
 
 export function About() {
   return (
@@ -33,7 +33,20 @@ export function About() {
           </ButtonLink>
         </Reveal>
         <Reveal delay={0.15} className="relative mx-auto aspect-[3/4] w-full max-w-sm">
-          <ArchArt variant="skyline-wire" className="h-full w-full rounded-2xl border border-hairline" />
+          {/* Brand plate: the logo on a quiet panel, replacing the old
+              skyline illustration. The glow sits behind the lockup so the
+              mark reads as the focal point rather than decoration. */}
+          <div className="relative flex h-full w-full flex-col items-center justify-center gap-6 overflow-hidden rounded-2xl border border-hairline bg-surface-2">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute h-64 w-64 rounded-full bg-accent/12 blur-3xl"
+            />
+            <BrandLockup width={190} className="relative" />
+            <div className="relative h-px w-16 bg-hairline" />
+            <p className="relative text-[10px] uppercase tracking-[0.35em] text-ink-faint">
+              Lagos &middot; Abuja
+            </p>
+          </div>
         </Reveal>
       </Container>
     </section>

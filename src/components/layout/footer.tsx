@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { Container } from "@/components/ui/container";
 import { BrandLockup } from "@/components/brand/brand-logo";
-import { ArchArt } from "@/components/illustrations/arch-art";
 
 export function Footer() {
   return (
     <footer className="relative overflow-hidden border-t border-hairline bg-surface">
-      <Container className="relative grid grid-cols-1 gap-12 py-16 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
+      <Container className="relative grid grid-cols-1 gap-12 py-16 md:grid-cols-[1.6fr_1fr_1fr]">
         <div>
           <Link href="/" aria-label="Kairos Homes — home" className="inline-block">
             <BrandLockup width={168} />
@@ -41,10 +40,6 @@ export function Footer() {
               <a href="#" className="hover:text-ink">LinkedIn</a>
             </li>
           </ul>
-        </div>
-
-        <div className="pointer-events-none relative hidden min-h-[220px] md:block">
-          <ArchArt variant="skyline-wire" className="absolute -right-10 -top-10 h-[280px] w-[200px] opacity-80" />
         </div>
       </Container>
 
