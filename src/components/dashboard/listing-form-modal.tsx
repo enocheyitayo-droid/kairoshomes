@@ -172,7 +172,7 @@ export function ListingFormModal({
             />
           </div>
           <div>
-            <Label>Price (USD)</Label>
+            <Label>Price (₦)</Label>
             <Input
               required
               type="number"

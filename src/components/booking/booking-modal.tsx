@@ -265,7 +265,7 @@ export function BookingModal({
                 </div>
                 <div className="mt-2 flex items-center justify-between border-t border-hairline pt-2 text-ink-muted">
                   <span>Processing fee</span>
-                  <span>$0</span>
+                  <span>₦0</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between border-t border-hairline pt-2 font-display text-base">
                   <span>Total due today</span>
