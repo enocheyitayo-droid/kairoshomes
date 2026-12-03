@@ -1,35 +1,21 @@
-"use client";
+import type { Metadata } from "next";
+import { DashboardClient } from "@/components/dashboard/dashboard-client";
+import { requireAdmin } from "@/lib/auth/dal";
 
-import { useState } from "react";
-import { DashboardSidebar } from "@/components/dashboard/sidebar";
-import { OverviewTab } from "@/components/dashboard/overview-tab";
-import { ListingsManager } from "@/components/dashboard/listings-manager";
-import { OrdersTab } from "@/components/dashboard/orders-tab";
-import { PaymentsTab } from "@/components/dashboard/payments-tab";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
-import type { DashboardTab } from "@/components/dashboard/types";
+export const metadata: Metadata = {
+  title: "Dashboard · Kairos Homes",
+  robots: { index: false, follow: false },
+};
 
-export default function DashboardPage() {
-  const [tab, setTab] = useState<DashboardTab>("overview");
-
-  return (
-    <div className="flex min-h-screen bg-surface text-ink">
-      <DashboardSidebar active={tab} onChange={setTab} />
-      <div className="flex-1 overflow-x-hidden">
-        <header className="flex items-center justify-between border-b border-hairline bg-surface-2/60 px-8 py-4 backdrop-blur">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-ink-faint">Kairos Homes</p>
-            <p className="font-display text-lg">Management Dashboard</p>
-          </div>
-          <ThemeToggle />
-        </header>
-        <main className="p-8">
-          {tab === "overview" && <OverviewTab onNavigate={setTab} />}
-          {tab === "listings" && <ListingsManager />}
-          {tab === "orders" && <OrdersTab />}
-          {tab === "payments" && <PaymentsTab />}
-        </main>
-      </div>
-    </div>
-  );
+/**
+ * The auth check runs here, in the page Server Component, rather than in a
+ * layout — per the Next.js authentication guide, layouts do not re-render on
+ * navigation and cannot stop their child segments from rendering.
+ *
+ * requireAdmin() redirects to /login unless the visitor is a signed-in
+ * administrator, so the dashboard never reaches an unauthorised browser.
+ */
+export default async function DashboardPage() {
+  const admin = await requireAdmin();
+  return <DashboardClient adminEmail={admin.email} />;
 }
