@@ -39,6 +39,9 @@ function admin(): SupabaseClient | null {
 
 export type BookingPaymentStatus = "pending" | "paid" | "failed";
 
+/** Workflow state the team moves by hand, independent of whether Paga paid. */
+export type BookingOrderStatus = "New" | "Confirmed" | "Completed" | "Cancelled";
+
 export interface BookingRow {
   reference: string;
   listing_id: string;
@@ -48,6 +51,7 @@ export interface BookingRow {
   amount: number;
   currency: string;
   status: BookingPaymentStatus;
+  order_status: BookingOrderStatus;
   client_name: string;
   client_email: string;
   client_phone: string;
@@ -55,12 +59,16 @@ export interface BookingRow {
   scheduled_for: string;
   paga_status_code: string | null;
   paid_at: string | null;
+  refunded_at: string | null;
   created_at: string;
 }
 
 /** Record a booking as awaiting payment, before the customer is redirected. */
 export async function createPendingBooking(
-  row: Omit<BookingRow, "status" | "paga_status_code" | "paid_at" | "created_at">
+  row: Omit<
+    BookingRow,
+    "status" | "order_status" | "paga_status_code" | "paid_at" | "refunded_at" | "created_at"
+  >
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = admin();
   if (!db) return { ok: false, error: "Booking store is not configured." };
@@ -123,5 +131,103 @@ export async function settleBooking(params: {
     return false;
   }
   // Empty result means it was already settled — not an error, just a replay.
+  return (data?.length ?? 0) > 0;
+}
+
+/**
+ * Every booking, newest first, for the dashboard.
+ *
+ * Reads with the service role because the table has RLS on with no permissive
+ * policy, so there is no browser-side path to this data at all — the dashboard
+ * page fetches it on the server and passes it down as props.
+ */
+export interface BookingsResult {
+  bookings: BookingRow[];
+  /**
+   * Why the list is empty, when it is empty for a reason worth telling the
+   * admin about. An empty list and a broken connection look identical on
+   * screen otherwise, and "no bookings yet" is a damaging thing to show
+   * someone whose payments are in fact arriving.
+   */
+  error: string | null;
+}
+
+export async function listBookings(limit = 200): Promise<BookingsResult> {
+  const db = admin();
+  if (!db) {
+    return {
+      bookings: [],
+      error:
+        "Supabase is not configured on this deployment: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+    };
+  }
+
+  const { data, error } = await db
+    .from("bookings")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    console.error("[bookings] list failed", error.message);
+    const missingTable = /schema cache|does not exist|relation .* does not exist/i.test(
+      error.message
+    );
+    return {
+      bookings: [],
+      error: missingTable
+        ? "The bookings table does not exist yet. Run supabase/bookings.sql in the Supabase SQL editor."
+        : `Could not load bookings: ${error.message}`,
+    };
+  }
+  return { bookings: (data ?? []) as BookingRow[], error: null };
+}
+
+/** Move a booking along the team's workflow. Does not touch payment state. */
+export async function setBookingOrderStatus(
+  reference: string,
+  orderStatus: BookingOrderStatus
+): Promise<boolean> {
+  const db = admin();
+  if (!db) return false;
+
+  const { error } = await db
+    .from("bookings")
+    .update({ order_status: orderStatus })
+    .eq("reference", reference);
+
+  if (error) {
+    console.error("[bookings] order status update failed", error.message);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Record that a paid booking was refunded.
+ *
+ * This writes down a decision; it does not move money. The refund itself has
+ * to be issued in the Paga dashboard, and this is deliberately not wired to
+ * Paga's API so that a stray click in the dashboard cannot return funds.
+ *
+ * Restricted to bookings that were actually paid, so a pending or failed one
+ * cannot be marked refunded.
+ */
+export async function markBookingRefunded(reference: string): Promise<boolean> {
+  const db = admin();
+  if (!db) return false;
+
+  const { data, error } = await db
+    .from("bookings")
+    .update({ refunded_at: new Date().toISOString() })
+    .eq("reference", reference)
+    .eq("status", "paid")
+    .is("refunded_at", null)
+    .select("reference");
+
+  if (error) {
+    console.error("[bookings] refund mark failed", error.message);
+    return false;
+  }
   return (data?.length ?? 0) > 0;
 }

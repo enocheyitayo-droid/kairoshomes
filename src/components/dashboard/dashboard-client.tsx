@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { OverviewTab } from "@/components/dashboard/overview-tab";
 import { ListingsManager } from "@/components/dashboard/listings-manager";
@@ -9,6 +10,7 @@ import { PaymentsTab } from "@/components/dashboard/payments-tab";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import type { DashboardTab } from "@/components/dashboard/types";
+import type { BookingRow } from "@/lib/paga/bookings";
 
 /**
  * Interactive dashboard shell — the existing layout, unchanged, with the
@@ -17,7 +19,17 @@ import type { DashboardTab } from "@/components/dashboard/types";
  * Rendering is gated by app/dashboard/page.tsx, which calls requireAdmin()
  * on the server before this component is sent to the browser.
  */
-export function DashboardClient({ adminEmail }: { adminEmail: string }) {
+export function DashboardClient({
+  adminEmail,
+  bookings,
+  bookingsError,
+}: {
+  adminEmail: string;
+  /** Real Paga bookings, read on the server and passed in as props. */
+  bookings: BookingRow[];
+  /** Set when those bookings could not be read, so the tabs can say why. */
+  bookingsError: string | null;
+}) {
   const [tab, setTab] = useState<DashboardTab>("overview");
 
   return (
@@ -36,10 +48,25 @@ export function DashboardClient({ adminEmail }: { adminEmail: string }) {
           </div>
         </header>
         <main className="p-8">
-          {tab === "overview" && <OverviewTab onNavigate={setTab} />}
+          {bookingsError && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start gap-3 rounded-2xl border border-hairline bg-surface-2 p-4"
+            >
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+              <div className="text-sm">
+                <p className="font-medium">Real bookings could not be loaded.</p>
+                <p className="mt-1 text-ink-muted">{bookingsError}</p>
+                <p className="mt-1 text-xs text-ink-faint">
+                  Everything below is seeded demo data until this is fixed.
+                </p>
+              </div>
+            </div>
+          )}
+          {tab === "overview" && <OverviewTab onNavigate={setTab} bookings={bookings} />}
           {tab === "listings" && <ListingsManager />}
-          {tab === "orders" && <OrdersTab />}
-          {tab === "payments" && <PaymentsTab />}
+          {tab === "orders" && <OrdersTab bookings={bookings} />}
+          {tab === "payments" && <PaymentsTab bookings={bookings} />}
         </main>
       </div>
     </div>

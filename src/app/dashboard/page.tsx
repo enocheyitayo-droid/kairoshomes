@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import { requireAdmin } from "@/lib/auth/dal";
+import { listBookings } from "@/lib/paga/bookings";
 
 export const metadata: Metadata = {
   title: "Dashboard · Kairos Homes",
@@ -17,5 +18,14 @@ export const metadata: Metadata = {
  */
 export default async function DashboardPage() {
   const admin = await requireAdmin();
-  return <DashboardClient adminEmail={admin.email} />;
+
+  // Fetched here, on the server, because the bookings table has RLS on with
+  // no permissive policy: there is no browser-side route to this data, which
+  // is what keeps customers' contact details out of reach of a leaked
+  // publishable key.
+  const { bookings, error } = await listBookings();
+
+  return (
+    <DashboardClient adminEmail={admin.email} bookings={bookings} bookingsError={error} />
+  );
 }

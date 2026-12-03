@@ -1,40 +1,65 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { useKairosStore } from "@/lib/store";
 import { Input, Select } from "@/components/ui/field";
-import { OrderStatusBadge } from "@/components/ui/badge";
+import { OrderStatusBadge, PaymentStatusBadge } from "@/components/ui/badge";
 import { Drawer } from "@/components/ui/drawer";
+import { SourceTag } from "@/components/dashboard/source-tag";
 import { formatDateTime, formatPrice } from "@/lib/utils";
-import type { OrderRecord, OrderStatus, OrderType } from "@/lib/types";
+import { updateBookingOrderStatusAction } from "@/lib/paga/actions";
+import {
+  bookingToOrder,
+  orderRecordToOrder,
+  byNewest,
+  type DashboardOrder,
+} from "@/components/dashboard/booking-view";
+import type { BookingRow } from "@/lib/paga/bookings";
+import type { OrderStatus, OrderType } from "@/lib/types";
 
 const STATUSES: OrderStatus[] = ["New", "Confirmed", "Completed", "Cancelled"];
 
-function useListingTitle(listingId: string) {
-  const listings = useKairosStore((s) => s.listings);
-  return listings.find((l) => l.id === listingId)?.title ?? "Unknown listing";
-}
-
-function OrderRow({ order, onOpen }: { order: OrderRecord; onOpen: () => void }) {
-  const title = useListingTitle(order.listingId);
-  const updateOrderStatus = useKairosStore((s) => s.updateOrderStatus);
-
+function OrderRow({
+  order,
+  listingTitle,
+  onOpen,
+  onStatusChange,
+  saving,
+}: {
+  order: DashboardOrder;
+  listingTitle: string;
+  onOpen: () => void;
+  onStatusChange: (status: OrderStatus) => void;
+  saving: boolean;
+}) {
   return (
     <tr className="border-t border-hairline">
-      <td className="px-5 py-4 font-mono text-xs text-ink-muted">{order.reference}</td>
+      <td className="px-5 py-4">
+        <p className="font-mono text-xs text-ink-muted">{order.reference}</p>
+        <SourceTag source={order.source} className="mt-1" />
+      </td>
       <td className="px-5 py-4">
         <p className="font-medium">{order.clientName}</p>
         <p className="text-xs text-ink-muted">{order.clientEmail}</p>
       </td>
-      <td className="px-5 py-4 text-sm">{title}</td>
+      <td className="px-5 py-4 text-sm">{listingTitle}</td>
       <td className="px-5 py-4 text-sm">{order.type}</td>
+      <td className="px-5 py-4">
+        {order.paymentStatus ? (
+          <PaymentStatusBadge status={order.paymentStatus} />
+        ) : (
+          <span className="text-xs text-ink-faint">&mdash;</span>
+        )}
+      </td>
       <td className="px-5 py-4 text-xs text-ink-muted">{formatDateTime(order.scheduledDate)}</td>
       <td className="px-5 py-4">
         <Select
           value={order.status}
-          onChange={(e) => updateOrderStatus(order.id, e.target.value as OrderStatus)}
-          className="w-36 py-1.5 text-xs"
+          disabled={saving}
+          onChange={(e) => onStatusChange(e.target.value as OrderStatus)}
+          className="w-36 py-1.5 text-xs disabled:opacity-50"
         >
           {STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -52,32 +77,97 @@ function OrderRow({ order, onOpen }: { order: OrderRecord; onOpen: () => void })
   );
 }
 
-export function OrdersTab() {
-  const orders = useKairosStore((s) => s.orders);
+export function OrdersTab({ bookings }: { bookings: BookingRow[] }) {
+  const storeOrders = useKairosStore((s) => s.orders);
+  const listings = useKairosStore((s) => s.listings);
+  const updateOrderStatus = useKairosStore((s) => s.updateOrderStatus);
+
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<OrderStatus | "All">("All");
   const [type, setType] = useState<OrderType | "All">("All");
-  const [active, setActive] = useState<OrderRecord | null>(null);
-  const activeListingTitle = useListingTitle(active?.listingId ?? "");
+  const [source, setSource] = useState<"All" | "live" | "demo">("All");
+  const [active, setActive] = useState<DashboardOrder | null>(null);
+
+  // Real bookings first, then the seeded demo rows, each newest first.
+  const rows = useMemo(() => {
+    const live = bookings.map(bookingToOrder).sort(byNewest);
+    const demo = storeOrders.map(orderRecordToOrder).sort(byNewest);
+    return [...live, ...demo];
+  }, [bookings, storeOrders]);
+
+  function titleFor(order: DashboardOrder) {
+    return (
+      listings.find((l) => l.id === order.listingId)?.title ??
+      order.listingTitle ??
+      "Unknown listing"
+    );
+  }
 
   const filtered = useMemo(() => {
-    return orders.filter((o) => {
+    return rows.filter((o) => {
+      const q = query.trim().toLowerCase();
       const matchQuery =
-        query.trim() === "" ||
-        o.clientName.toLowerCase().includes(query.toLowerCase()) ||
-        o.reference.toLowerCase().includes(query.toLowerCase());
+        q === "" ||
+        o.clientName.toLowerCase().includes(q) ||
+        o.reference.toLowerCase().includes(q);
       const matchStatus = status === "All" || o.status === status;
       const matchType = type === "All" || o.type === type;
-      return matchQuery && matchStatus && matchType;
+      const matchSource = source === "All" || o.source === source;
+      return matchQuery && matchStatus && matchType && matchSource;
     });
-  }, [orders, query, status, type]);
+  }, [rows, query, status, type, source]);
+
+  function handleStatusChange(order: DashboardOrder, next: OrderStatus) {
+    setError(null);
+
+    if (order.source === "demo") {
+      updateOrderStatus(order.key, next);
+      return;
+    }
+
+    // Live rows are owned by the database, so the change goes through a
+    // Server Action and the page is refreshed from the source of truth
+    // rather than guessed at locally.
+    setSavingKey(order.key);
+    startTransition(async () => {
+      const result = await updateBookingOrderStatusAction(order.reference, next);
+      setSavingKey(null);
+      if (!result.ok) {
+        setError(result.error ?? "Could not save that change.");
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  const liveCount = bookings.length;
 
   return (
     <div>
       <h2 className="font-display text-2xl">Orders &amp; Bookings</h2>
       <p className="mt-1 text-sm text-ink-muted">
         Every viewing, reservation, and offer submitted from the public site.
+        {liveCount > 0 && (
+          <>
+            {" "}
+            <span className="text-ink">
+              {liveCount} real {liveCount === 1 ? "booking" : "bookings"}
+            </span>{" "}
+            paid through Paga.
+          </>
+        )}
       </p>
+
+      {error && (
+        <p className="mt-4 rounded-xl border border-hairline bg-surface-3 p-3 text-xs text-ink">
+          {error}
+        </p>
+      )}
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
@@ -89,7 +179,20 @@ export function OrdersTab() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <Select value={status} onChange={(e) => setStatus(e.target.value as OrderStatus | "All")} className="sm:w-44">
+        <Select
+          value={source}
+          onChange={(e) => setSource(e.target.value as "All" | "live" | "demo")}
+          className="sm:w-36"
+        >
+          <option value="All">All sources</option>
+          <option value="live">Live only</option>
+          <option value="demo">Demo only</option>
+        </Select>
+        <Select
+          value={status}
+          onChange={(e) => setStatus(e.target.value as OrderStatus | "All")}
+          className="sm:w-44"
+        >
           <option value="All">All statuses</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -97,7 +200,11 @@ export function OrdersTab() {
             </option>
           ))}
         </Select>
-        <Select value={type} onChange={(e) => setType(e.target.value as OrderType | "All")} className="sm:w-48">
+        <Select
+          value={type}
+          onChange={(e) => setType(e.target.value as OrderType | "All")}
+          className="sm:w-48"
+        >
           <option value="All">All types</option>
           <option value="Viewing">Viewing</option>
           <option value="Reservation Order">Reservation Order</option>
@@ -106,13 +213,14 @@ export function OrdersTab() {
       </div>
 
       <div className="mt-6 overflow-x-auto rounded-2xl border border-hairline">
-        <table className="w-full min-w-[860px] text-left text-sm">
+        <table className="w-full min-w-[980px] text-left text-sm">
           <thead className="bg-surface-3 text-xs uppercase tracking-wide text-ink-faint">
             <tr>
               <th className="px-5 py-3">Order ID</th>
               <th className="px-5 py-3">Client</th>
               <th className="px-5 py-3">Property</th>
               <th className="px-5 py-3">Type</th>
+              <th className="px-5 py-3">Payment</th>
               <th className="px-5 py-3">Scheduled</th>
               <th className="px-5 py-3">Status</th>
               <th className="px-5 py-3 text-right">&nbsp;</th>
@@ -120,11 +228,18 @@ export function OrdersTab() {
           </thead>
           <tbody>
             {filtered.map((order) => (
-              <OrderRow key={order.id} order={order} onOpen={() => setActive(order)} />
+              <OrderRow
+                key={`${order.source}:${order.key}`}
+                order={order}
+                listingTitle={titleFor(order)}
+                saving={pending && savingKey === order.key}
+                onStatusChange={(next) => handleStatusChange(order, next)}
+                onOpen={() => setActive(order)}
+              />
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-5 py-10 text-center text-ink-muted">
+                <td colSpan={8} className="px-5 py-10 text-center text-ink-muted">
                   No orders match those filters.
                 </td>
               </tr>
@@ -136,14 +251,23 @@ export function OrdersTab() {
       <Drawer open={!!active} onClose={() => setActive(null)} title="Order details">
         {active && (
           <div className="space-y-5 text-sm">
-            <div>
-              <p className="text-xs uppercase tracking-wide text-ink-faint">Reference</p>
-              <p className="font-mono text-base">{active.reference}</p>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs uppercase tracking-wide text-ink-faint">Reference</p>
+                <p className="font-mono text-base">{active.reference}</p>
+              </div>
+              <SourceTag source={active.source} />
             </div>
             <div className="flex items-center justify-between">
               <p className="text-xs uppercase tracking-wide text-ink-faint">Status</p>
               <OrderStatusBadge status={active.status} />
             </div>
+            {active.paymentStatus && (
+              <div className="flex items-center justify-between">
+                <p className="text-xs uppercase tracking-wide text-ink-faint">Payment</p>
+                <PaymentStatusBadge status={active.paymentStatus} />
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-4 rounded-xl border border-hairline bg-surface-3 p-4">
               <div>
                 <p className="text-xs text-ink-faint">Client</p>
@@ -155,7 +279,7 @@ export function OrdersTab() {
               </div>
               <div>
                 <p className="text-xs text-ink-faint">Email</p>
-                <p className="mt-1 font-medium">{active.clientEmail}</p>
+                <p className="mt-1 font-medium break-all">{active.clientEmail}</p>
               </div>
               <div>
                 <p className="text-xs text-ink-faint">Phone</p>
@@ -163,7 +287,7 @@ export function OrdersTab() {
               </div>
               <div>
                 <p className="text-xs text-ink-faint">Property</p>
-                <p className="mt-1 font-medium">{activeListingTitle}</p>
+                <p className="mt-1 font-medium">{titleFor(active)}</p>
               </div>
               <div>
                 <p className="text-xs text-ink-faint">Scheduled</p>
