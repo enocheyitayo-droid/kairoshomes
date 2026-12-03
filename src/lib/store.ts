@@ -11,12 +11,6 @@ import type {
 } from "./types";
 import { SEED_JOURNAL, SEED_LISTINGS, SEED_ORDERS, SEED_PAYMENTS } from "./seed-data";
 import { makeId, makeOrderReference, slugify } from "./utils";
-import {
-  syncJournalDelete,
-  syncJournalUpsert,
-  syncListingDelete,
-  syncListingUpsert,
-} from "./sync";
 
 interface KairosState {
   listings: Listing[];
@@ -34,13 +28,6 @@ interface KairosState {
 
   addPayment: (payment: Omit<PaymentRecord, "id">) => PaymentRecord;
   updatePaymentStatus: (id: string, status: PaymentRecord["status"]) => void;
-
-  addJournalPost: (post: Omit<JournalPost, "id" | "slug" | "date"> & { slug?: string; date?: string }) => JournalPost;
-  updateJournalPost: (id: string, patch: Partial<JournalPost>) => void;
-  deleteJournalPost: (id: string) => void;
-
-  /** Replace listings/journal wholesale (used by Supabase hydration). */
-  hydrateFromRemote: (data: { listings?: Listing[]; journal?: JournalPost[] }) => void;
 
   resetDemoData: () => void;
 }
@@ -62,37 +49,25 @@ export const useKairosStore = create<KairosState>()(
           createdAt: new Date().toISOString(),
         };
         set((state) => ({ listings: [listing, ...state.listings] }));
-        syncListingUpsert(listing);
         return listing;
       },
 
       updateListing: (id, patch) => {
-        let next: Listing | undefined;
         set((state) => ({
-          listings: state.listings.map((l) => {
-            if (l.id !== id) return l;
-            next = { ...l, ...patch };
-            return next;
-          }),
+          listings: state.listings.map((l) => (l.id === id ? { ...l, ...patch } : l)),
         }));
-        if (next) syncListingUpsert(next);
       },
 
       deleteListing: (id) => {
         set((state) => ({ listings: state.listings.filter((l) => l.id !== id) }));
-        syncListingDelete(id);
       },
 
       toggleFeatured: (id) => {
-        let next: Listing | undefined;
         set((state) => ({
-          listings: state.listings.map((l) => {
-            if (l.id !== id) return l;
-            next = { ...l, featured: !l.featured };
-            return next;
-          }),
+          listings: state.listings.map((l) =>
+            l.id === id ? { ...l, featured: !l.featured } : l
+          ),
         }));
-        if (next) syncListingUpsert(next);
       },
 
       addOrder: (input) => {
@@ -121,42 +96,6 @@ export const useKairosStore = create<KairosState>()(
       updatePaymentStatus: (id, status) => {
         set((state) => ({
           payments: state.payments.map((p) => (p.id === id ? { ...p, status } : p)),
-        }));
-      },
-
-      addJournalPost: (input) => {
-        const post: JournalPost = {
-          ...input,
-          id: makeId("jnl"),
-          slug: input.slug ? slugify(input.slug) : slugify(input.title),
-          date: input.date ?? new Date().toISOString(),
-        };
-        set((state) => ({ journal: [post, ...state.journal] }));
-        syncJournalUpsert(post);
-        return post;
-      },
-
-      updateJournalPost: (id, patch) => {
-        let next: JournalPost | undefined;
-        set((state) => ({
-          journal: state.journal.map((p) => {
-            if (p.id !== id) return p;
-            next = { ...p, ...patch };
-            return next;
-          }),
-        }));
-        if (next) syncJournalUpsert(next);
-      },
-
-      deleteJournalPost: (id) => {
-        set((state) => ({ journal: state.journal.filter((p) => p.id !== id) }));
-        syncJournalDelete(id);
-      },
-
-      hydrateFromRemote: ({ listings, journal }) => {
-        set((state) => ({
-          listings: listings && listings.length ? listings : state.listings,
-          journal: journal && journal.length ? journal : state.journal,
         }));
       },
 

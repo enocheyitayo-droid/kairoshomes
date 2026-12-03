@@ -21,7 +21,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 const STORAGE_KEY = "kairos-homes:theme";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setModeState] = useState<Mode>("night");
+  const [mode, setModeState] = useState<Mode>("day");
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -29,6 +29,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (stored === "day" || stored === "night") {
       setModeState(stored);
       document.documentElement.classList.toggle("day", stored === "day");
+    } else {
+      document.documentElement.classList.add("day");
     }
     setHydrated(true);
   }, []);

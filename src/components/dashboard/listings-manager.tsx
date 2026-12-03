@@ -74,11 +74,10 @@ export function ListingsManager() {
         </div>
         <Select value={status} onChange={(e) => setStatus(e.target.value as ListingStatus | "All")} className="sm:w-56">
           <option value="All">All statuses</option>
-          <option value="Available">Available</option>
+          <option value="For Sale">For Sale</option>
           <option value="Featured">Featured</option>
           <option value="Under Contract">Under Contract</option>
           <option value="Sold">Sold</option>
-          <option value="Rented">Rented</option>
         </Select>
       </div>
 

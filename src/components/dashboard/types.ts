@@ -1,1 +1,1 @@
-export type DashboardTab = "overview" | "listings" | "journal" | "orders" | "payments";
+export type DashboardTab = "overview" | "listings" | "orders" | "payments";

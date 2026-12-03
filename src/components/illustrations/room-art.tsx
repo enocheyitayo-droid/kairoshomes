@@ -1,4 +1,3 @@
-import { useId } from "react";
 import type { ArtVariant, RoomKey } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -113,6 +112,8 @@ const ICONS: Record<RoomKey, (props: { id: string }) => React.ReactNode> = {
   ),
 };
 
+let count = 0;
+
 export function RoomArt({
   room,
   className,
@@ -121,8 +122,8 @@ export function RoomArt({
   art?: ArtVariant;
   className?: string;
 }) {
-  const reactId = useId().replace(/:/g, "");
-  const id = `room-${room}-${reactId}`;
+  count += 1;
+  const id = `room-${room}-${count}`;
   const Icon = ICONS[room];
   return (
     <div className={cn("relative overflow-hidden", className)}>

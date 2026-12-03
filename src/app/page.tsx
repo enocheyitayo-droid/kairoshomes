@@ -1,8 +1,6 @@
 import { Hero } from "@/components/home/hero";
-import { About } from "@/components/home/about";
-import { Services } from "@/components/home/services";
 import { FeaturedListings } from "@/components/home/featured-listings";
-import { Contact } from "@/components/home/contact";
+import { JournalHighlights } from "@/components/home/journal-highlights";
 import { EntranceSplash } from "@/components/brand/entrance-splash";
 
 export default function HomePage() {
@@ -10,10 +8,8 @@ export default function HomePage() {
     <>
       <EntranceSplash />
       <Hero />
-      <About />
-      <Services />
       <FeaturedListings />
-      <Contact />
+      <JournalHighlights />
     </>
   );
 }

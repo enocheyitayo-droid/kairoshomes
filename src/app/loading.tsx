@@ -1,10 +1,12 @@
-import { BrandLoader } from "@/components/brand/brand-loader";
+import { KairosMark } from "@/components/brand/kairos-mark";
 
-/**
- * Route-transition loader. Next.js renders this automatically while the next
- * route segment is being fetched — e.g. when a visitor opens a listing from
- * the grid. No wiring on navigation links is required.
- */
 export default function Loading() {
-  return <BrandLoader />;
+  return (
+    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-6">
+      <KairosMark animated className="h-16 w-16 text-ink" />
+      <p className="font-display text-sm tracking-[0.2em] text-ink-muted">
+        KAIROS <span className="text-accent">HOMES</span>
+      </p>
+    </div>
+  );
 }

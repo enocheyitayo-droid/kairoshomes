@@ -1,22 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/field";
 import { useKairosStore } from "@/lib/store";
 import { slugify } from "@/lib/utils";
-import { isSupabaseEnabled, uploadImage } from "@/lib/supabase";
-import {
-  ALL_LISTING_STATUSES,
-  ALL_LISTING_TYPES,
-  ALL_PROPERTY_TYPES,
-  type ArtVariant,
-  type Listing,
-  type ListingStatus,
-  type ListingType,
-  type PropertyType,
-} from "@/lib/types";
+import type { ArtVariant, Listing, ListingStatus } from "@/lib/types";
 
 const ALL_AMENITIES = [
   "Hardwood floors",
@@ -61,15 +51,11 @@ interface FormValues {
   price: string;
   location: string;
   status: ListingStatus;
-  listingType: ListingType;
-  propertyType: PropertyType;
   featured: boolean;
   beds: string;
   baths: string;
   sqft: string;
   art: ArtVariant;
-  image: string;
-  photos: string[];
   badge: "" | "NEW" | "FEATURED";
   description: string;
   amenities: string[];
@@ -83,16 +69,12 @@ function toFormValues(listing?: Listing): FormValues {
       slug: "",
       price: "",
       location: "",
-      status: "Available",
-      listingType: "For Sale",
-      propertyType: "Apartment",
+      status: "For Sale",
       featured: false,
       beds: "",
       baths: "",
       sqft: "",
       art: "villa-dusk",
-      image: "",
-      photos: [],
       badge: "",
       description: "",
       amenities: [],
@@ -105,15 +87,11 @@ function toFormValues(listing?: Listing): FormValues {
     price: String(listing.price),
     location: listing.location,
     status: listing.status,
-    listingType: listing.listingType,
-    propertyType: listing.propertyType,
     featured: listing.featured,
     beds: String(listing.beds),
     baths: String(listing.baths),
     sqft: String(listing.sqft),
     art: listing.art,
-    image: listing.image ?? "",
-    photos: listing.photos ?? [],
     badge: listing.badge ?? "",
     description: listing.description,
     amenities: listing.amenities,
@@ -133,57 +111,10 @@ export function ListingFormModal({
   const addListing = useKairosStore((s) => s.addListing);
   const updateListing = useKairosStore((s) => s.updateListing);
   const [values, setValues] = useState<FormValues>(() => toFormValues(listing));
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (open) {
-      setValues(toFormValues(listing));
-      setUploadError(null);
-    }
+    if (open) setValues(toFormValues(listing));
   }, [open, listing]);
-
-  async function handleFilePick(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setUploadError(null);
-    try {
-      const url = await uploadImage(file, "listings");
-      setValues((v) => ({ ...v, image: url }));
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  }
-
-  async function handleGalleryPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    setUploading(true);
-    setUploadError(null);
-    try {
-      const urls: string[] = [];
-      for (const file of Array.from(files)) {
-        const url = await uploadImage(file, "listings/gallery");
-        urls.push(url);
-      }
-      setValues((v) => ({ ...v, photos: [...v.photos, ...urls] }));
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Gallery upload failed");
-    } finally {
-      setUploading(false);
-      if (galleryInputRef.current) galleryInputRef.current.value = "";
-    }
-  }
-
-  function removePhoto(idx: number) {
-    setValues((v) => ({ ...v, photos: v.photos.filter((_, i) => i !== idx) }));
-  }
 
   function toggleFrom(list: string[], value: string) {
     return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
@@ -197,15 +128,11 @@ export function ListingFormModal({
       price: Number(values.price) || 0,
       location: values.location,
       status: values.status,
-      listingType: values.listingType,
-      propertyType: values.propertyType,
       featured: values.featured,
       beds: Number(values.beds) || 0,
       baths: Number(values.baths) || 0,
       sqft: Number(values.sqft) || 0,
       art: values.art,
-      image: values.image.trim() || undefined,
-      photos: values.photos.length > 0 ? values.photos : undefined,
       badge: values.badge || undefined,
       description: values.description,
       amenities: values.amenities,
@@ -245,7 +172,7 @@ export function ListingFormModal({
             />
           </div>
           <div>
-            <Label>Price (₦ Naira)</Label>
+            <Label>Price (USD)</Label>
             <Input
               required
               type="number"
@@ -253,9 +180,6 @@ export function ListingFormModal({
               value={values.price}
               onChange={(e) => setValues({ ...values, price: e.target.value })}
             />
-            <p className="mt-1 text-xs text-ink-faint">
-              {values.listingType === "For Rent" ? "Annual rent amount." : values.listingType === "Short Let" ? "Per-night rate." : "Sale price."}
-            </p>
           </div>
           <div>
             <Label>Location</Label>
@@ -266,36 +190,15 @@ export function ListingFormModal({
             />
           </div>
           <div>
-            <Label>Listing type</Label>
-            <Select
-              value={values.listingType}
-              onChange={(e) => setValues({ ...values, listingType: e.target.value as ListingType })}
-            >
-              {ALL_LISTING_TYPES.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <Label>Property type</Label>
-            <Select
-              value={values.propertyType}
-              onChange={(e) => setValues({ ...values, propertyType: e.target.value as PropertyType })}
-            >
-              {ALL_PROPERTY_TYPES.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </Select>
-          </div>
-          <div>
             <Label>Status</Label>
             <Select
               value={values.status}
               onChange={(e) => setValues({ ...values, status: e.target.value as ListingStatus })}
             >
-              {ALL_LISTING_STATUSES.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
+              <option value="For Sale">For Sale</option>
+              <option value="Featured">Featured</option>
+              <option value="Under Contract">Under Contract</option>
+              <option value="Sold">Sold</option>
             </Select>
           </div>
           <div>
@@ -351,98 +254,6 @@ export function ListingFormModal({
                 </option>
               ))}
             </Select>
-          </div>
-          <div className="sm:col-span-2">
-            <Label>Cover photo</Label>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-              <div className="flex-1">
-                <Input
-                  placeholder="https://... or /images/listings/your-slug/cover.jpg"
-                  value={values.image}
-                  onChange={(e) => setValues({ ...values, image: e.target.value })}
-                />
-              </div>
-              <div className="flex items-start gap-2">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFilePick}
-                  className="hidden"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
-                >
-                  {uploading ? "Uploading…" : "Upload file"}
-                </Button>
-                {values.image && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setValues({ ...values, image: "" })}
-                  >
-                    Clear
-                  </Button>
-                )}
-              </div>
-            </div>
-            {uploadError && <p className="mt-2 text-xs text-red-400">{uploadError}</p>}
-            <p className="mt-1.5 text-xs text-ink-faint">
-              {isSupabaseEnabled()
-                ? "Uploads go to your Supabase Storage bucket (kairos-images) and the public URL is saved here."
-                : "Supabase not configured — uploads are embedded locally for this browser only. Paste a real URL for anything you want visible to other visitors, or add Supabase keys to enable real uploads (see SUPABASE_SETUP.md)."}
-            </p>
-            <p className="mt-1 text-xs text-ink-faint">
-              Fallback order if left blank: <code className="text-ink-muted">/public/images/listings/{values.slug || "your-slug"}/cover.jpg</code> → illustration.
-            </p>
-          </div>
-
-          <div className="sm:col-span-2">
-            <Label>Gallery photos</Label>
-            <div className="flex items-start gap-2">
-              <input
-                ref={galleryInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleGalleryPick}
-                className="hidden"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => galleryInputRef.current?.click()}
-                disabled={uploading}
-              >
-                {uploading ? "Uploading…" : "Add photos"}
-              </Button>
-              <span className="self-center text-xs text-ink-faint">
-                {values.photos.length > 0 ? `${values.photos.length} photo${values.photos.length === 1 ? "" : "s"} attached` : "No gallery photos yet"}
-              </span>
-            </div>
-            {values.photos.length > 0 && (
-              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {values.photos.map((url, idx) => (
-                  <div key={idx} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-hairline">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={`Gallery ${idx + 1}`} className="h-full w-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => removePhoto(idx)}
-                      className="absolute right-1 top-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <p className="mt-1.5 text-xs text-ink-faint">
-              Shown in the property page gallery. Select multiple files at once; click &ldquo;Remove&rdquo; on any photo to delete it.
-            </p>
           </div>
         </div>
 

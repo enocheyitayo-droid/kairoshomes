@@ -305,9 +305,6 @@ export function ArchArt({
   variant: ArtVariant;
   className?: string;
 }) {
-  // useId() is stable across the server render and the client hydration
-  // pass for the *same* component instance, unlike a module-level counter
-  // (which drifts between SSR and CSR and causes a hydration mismatch).
   const reactId = useId().replace(/:/g, "");
   const id = `${UID_PREFIX}-${variant}-${reactId}`;
   const Variant = VARIANTS[variant];

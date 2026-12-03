@@ -36,11 +36,10 @@ export function Badge({
 }
 
 const listingStatusTone: Record<ListingStatus, Parameters<typeof Badge>[0]["tone"]> = {
-  Available: "ok",
+  "For Sale": "ok",
   Featured: "accent",
   "Under Contract": "pending",
   Sold: "muted",
-  Rented: "muted",
 };
 
 export function ListingStatusBadge({ status }: { status: ListingStatus }) {

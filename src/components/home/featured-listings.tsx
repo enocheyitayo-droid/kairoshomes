@@ -8,7 +8,7 @@ import { ListingCard } from "@/components/listings/listing-card";
 
 export function FeaturedListings() {
   const listings = useKairosStore((s) => s.listings);
-  const featured = listings.filter((l) => l.featured).slice(0, 4);
+  const featured = listings.filter((l) => l.featured).slice(0, 3);
 
   return (
     <section className="py-28 lg:py-36">
@@ -27,7 +27,7 @@ export function FeaturedListings() {
           </ButtonLink>
         </Reveal>
 
-        <div className="mt-14 grid grid-cols-1 gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-14 grid grid-cols-1 gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
           {featured.map((listing, i) => (
             <ListingCard key={listing.id} listing={listing} index={i} />
           ))}
