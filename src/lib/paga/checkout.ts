@@ -86,13 +86,67 @@ export function verifyNotificationHash(body: {
   return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 }
 
+/**
+ * The verify endpoint's response.
+ *
+ * Paga documents the body as snake_case with a numeric code —
+ * `{"status_code": 0, "status_message": "successful", ...}` — so both
+ * spellings and both types are accepted here rather than trusting one. Reading
+ * only `statusCode` would have silently produced `undefined` for every
+ * response, and an undefined code never equals "0", so every genuine payment
+ * would have been recorded as a failure.
+ */
 export interface PagaVerifyResult {
-  /** "0" means the payment succeeded. */
-  statusCode?: string;
+  status_code?: number | string;
+  statusCode?: number | string;
+  status_message?: string;
   statusMessage?: string;
+  chargeId?: string;
   paymentReference?: string;
   amount?: number;
   currency?: string;
+}
+
+/** The status code as a plain string, whichever spelling or type Paga used. */
+export function pagaStatusOf(result: PagaVerifyResult): string | null {
+  const raw = result.status_code ?? result.statusCode;
+  if (raw === undefined || raw === null) return null;
+  return String(raw).trim();
+}
+
+/** The human-readable message, whichever spelling Paga used. */
+export function pagaMessageOf(result: PagaVerifyResult): string | null {
+  return result.status_message ?? result.statusMessage ?? null;
+}
+
+/**
+ * What a verify status code means for a booking.
+ *
+ * Paga documents only three values for this endpoint: `0` paid, `2` pending,
+ * `1` failed validation. Their error-handling guidance is explicit that an
+ * unrecognised code must be treated as pending rather than failed, and that
+ * nothing should be refunded or resent on a non-zero code alone.
+ *
+ * This matters because settlement is one-way: a booking is only written while
+ * it is still `pending`. Stamping an unknown code as `failed` would close the
+ * row for good, so a later notification carrying the real result could no
+ * longer correct it — a customer could pay and be recorded as having failed.
+ * Leaving it pending keeps that door open.
+ */
+export type PagaOutcome = "paid" | "pending" | "failed";
+
+export function classifyPagaStatus(code: string | null): PagaOutcome {
+  if (code === null) return "pending";
+  switch (code) {
+    case "0":
+      return "paid";
+    case "1":
+      return "failed";
+    case "2":
+      return "pending";
+    default:
+      return "pending";
+  }
 }
 
 /**

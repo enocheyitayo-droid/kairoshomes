@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { PAGA_HASH_KEY } from "@/lib/paga/config";
-import { verifyNotificationHash, verifyTransaction } from "@/lib/paga/checkout";
+import {
+  verifyNotificationHash,
+  verifyTransaction,
+  pagaStatusOf,
+  classifyPagaStatus,
+} from "@/lib/paga/checkout";
 import { findBooking, settleBooking } from "@/lib/paga/bookings";
 
 /**
@@ -82,16 +87,37 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Could not verify with Paga." }, { status: 503 });
   }
 
-  const paid =
-    verified.statusCode === "0" &&
-    (verified.amount === undefined || Number(verified.amount) >= booking.amount);
+  const code = pagaStatusOf(verified);
+  let outcome = classifyPagaStatus(code);
+
+  if (
+    outcome === "paid" &&
+    verified.amount !== undefined &&
+    Number(verified.amount) < booking.amount
+  ) {
+    console.warn("[paga notify] short payment", {
+      reference,
+      expected: booking.amount,
+      received: verified.amount,
+    });
+    outcome = "pending";
+  }
+
+  if (outcome === "pending") {
+    // Paga says the charge is still in flight, or returned a code it does not
+    // document. Settling now could stamp a real payment as failed, and that
+    // cannot be undone, so the booking stays pending. 200 keeps Paga from
+    // retrying this same body; a later notification carries the real result.
+    console.info("[paga notify] still pending", { reference, code });
+    return NextResponse.json({ ok: true, pending: true });
+  }
 
   await settleBooking({
     reference,
-    status: paid ? "paid" : "failed",
-    pagaStatusCode: verified.statusCode ?? null,
+    status: outcome,
+    pagaStatusCode: code,
   });
 
-  console.info("[paga notify] settled", { reference, paid });
+  console.info("[paga notify] settled", { reference, outcome, code });
   return NextResponse.json({ ok: true });
 }

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { verifyTransaction } from "@/lib/paga/checkout";
+import {
+  verifyTransaction,
+  pagaStatusOf,
+  classifyPagaStatus,
+} from "@/lib/paga/checkout";
 import { findBooking, settleBooking } from "@/lib/paga/bookings";
 
 /**
@@ -48,16 +52,34 @@ export async function GET(req: Request) {
 
   if (!verified) return backTo(origin, "pending", reference);
 
-  const paid =
-    verified.statusCode === "0" &&
-    // Guard against a short payment being accepted as full settlement.
-    (verified.amount === undefined || Number(verified.amount) >= booking.amount);
+  const code = pagaStatusOf(verified);
+  let outcome = classifyPagaStatus(code);
 
-  await settleBooking({
-    reference,
-    status: paid ? "paid" : "failed",
-    pagaStatusCode: verified.statusCode ?? null,
-  });
+  // Guard against a short payment being accepted as full settlement. A
+  // shortfall is held as pending rather than failed: the money did arrive,
+  // and that is a judgement for a person to make, not a silent write-off.
+  if (
+    outcome === "paid" &&
+    verified.amount !== undefined &&
+    Number(verified.amount) < booking.amount
+  ) {
+    console.warn("[paga return] short payment", {
+      reference,
+      expected: booking.amount,
+      received: verified.amount,
+    });
+    outcome = "pending";
+  }
 
-  return backTo(origin, paid ? "success" : "failed", reference);
+  // Only a settled outcome is written. Pending is left alone so the webhook,
+  // or a later return visit, can still record the real result.
+  if (outcome !== "pending") {
+    await settleBooking({
+      reference,
+      status: outcome,
+      pagaStatusCode: code,
+    });
+  }
+
+  return backTo(origin, outcome === "paid" ? "success" : outcome, reference);
 }
