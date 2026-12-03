@@ -6,7 +6,7 @@ import { Heart, BedDouble, Bath, Ruler } from "lucide-react";
 import { ListingPhoto } from "@/components/ui/photo";
 import { ListingStatusBadge } from "@/components/ui/badge";
 import { useRevealInView } from "@/components/ui/reveal";
-import { formatCompactNumber, formatPrice } from "@/lib/utils";
+import { formatCompactNumber, formatPriceCompact } from "@/lib/utils";
 import type { Listing } from "@/lib/types";
 
 export function ListingCard({ listing, index = 0 }: { listing: Listing; index?: number }) {
@@ -55,7 +55,7 @@ export function ListingCard({ listing, index = 0 }: { listing: Listing; index?: 
             <p className="mt-1 text-sm text-ink-muted">{listing.location}</p>
           </div>
           <p className="shrink-0 font-display text-lg text-accent">
-            {formatPrice(listing.price)}
+            {formatPriceCompact(listing.price)}
             {listing.listingType === "For Rent" && <span className="text-xs text-ink-faint">/yr</span>}
             {listing.listingType === "Short Let" && <span className="text-xs text-ink-faint">/night</span>}
           </p>

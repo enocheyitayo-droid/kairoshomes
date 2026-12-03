@@ -2,7 +2,7 @@
 
 import { Building2, ClipboardList, Wallet, Clock3 } from "lucide-react";
 import { useKairosStore } from "@/lib/store";
-import { formatPrice } from "@/lib/utils";
+import { formatPriceCompact } from "@/lib/utils";
 
 export function KpiCards() {
   const listings = useKairosStore((s) => s.listings);
@@ -19,7 +19,7 @@ export function KpiCards() {
   const cards = [
     { label: "Total Listings", value: totalListings, icon: Building2 },
     { label: "Active Orders / Bookings", value: activeOrders, icon: ClipboardList },
-    { label: "Revenue Collected", value: formatPrice(totalRevenue), icon: Wallet },
+    { label: "Revenue Collected", value: formatPriceCompact(totalRevenue), icon: Wallet },
     { label: "Pending Inquiries", value: pendingInquiries, icon: Clock3 },
   ];
 
