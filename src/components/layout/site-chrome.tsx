@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import { Header } from "./header";
 import { Footer } from "./footer";
 import { ThemeToggle } from "./theme-toggle";
+import { CookieNotice } from "./cookie-notice";
+import { SiteIntro } from "@/components/brand/site-intro";
 
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -15,6 +17,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <SiteIntro />
       <Header />
       <main className="flex-1">{children}</main>
       <Footer />
@@ -23,6 +26,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           <ThemeToggle />
         </div>
       </div>
+      <CookieNotice />
     </>
   );
 }

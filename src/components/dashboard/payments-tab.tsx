@@ -21,6 +21,53 @@ import type { PaymentStatus } from "@/lib/types";
 
 const STATUSES: PaymentStatus[] = ["Pending", "Paid", "Refunded"];
 
+/**
+ * A payment as a stacked card, for screens narrower than the table's 900px.
+ * Same reasoning as the orders tab: a label beside every value beats a
+ * sideways scroll that hides the column headers.
+ */
+function PaymentCard({
+  payment,
+  listingTitle,
+  onInspect,
+}: {
+  payment: DashboardPayment;
+  listingTitle: string;
+  onInspect: () => void;
+}) {
+  return (
+    <div className="rounded-2xl border border-hairline bg-surface-2 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-medium">{payment.clientName}</p>
+          <p className="truncate text-xs text-ink-muted">{listingTitle}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="font-display text-lg">{formatPrice(payment.amount)}</p>
+          <PaymentStatusBadge status={payment.status} />
+        </div>
+      </div>
+
+      <p className="mt-3 break-all font-mono text-[11px] text-ink-faint">
+        {payment.transactionId}
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
+        <span>{payment.method}</span>
+        <span>{formatDateTime(payment.date)}</span>
+        <SourceTag source={payment.source} />
+      </div>
+
+      <button
+        onClick={onInspect}
+        className="mt-4 w-full rounded-xl border border-hairline px-3 py-2 text-xs font-medium text-ink hover:border-accent hover:text-accent"
+      >
+        Inspect
+      </button>
+    </div>
+  );
+}
+
 export function PaymentsTab({ bookings }: { bookings: BookingRow[] }) {
   const storePayments = useKairosStore((s) => s.payments);
   const listings = useKairosStore((s) => s.listings);
@@ -120,8 +167,8 @@ export function PaymentsTab({ bookings }: { bookings: BookingRow[] }) {
             Every transaction collected through the booking &amp; checkout flow.
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="text-right">
+        <div className="flex w-full items-center justify-between gap-4 sm:w-auto">
+          <div className="sm:text-right">
             <p className="text-xs uppercase tracking-wide text-ink-faint">Collected via Paga</p>
             <p className="font-display text-xl">{formatPrice(liveCollected)}</p>
           </div>
@@ -170,7 +217,24 @@ export function PaymentsTab({ bookings }: { bookings: BookingRow[] }) {
         </Select>
       </div>
 
-      <div className="mt-6 overflow-x-auto rounded-2xl border border-hairline">
+      {/* Cards on phones and small tablets, the full table from lg up. */}
+      <div className="mt-6 space-y-3 lg:hidden">
+        {filtered.map((p) => (
+          <PaymentCard
+            key={`${p.source}:${p.key}`}
+            payment={p}
+            listingTitle={titleFor(p)}
+            onInspect={() => setActive(p)}
+          />
+        ))}
+        {filtered.length === 0 && (
+          <p className="rounded-2xl border border-hairline bg-surface-2 px-5 py-10 text-center text-sm text-ink-muted">
+            No payments match those filters.
+          </p>
+        )}
+      </div>
+
+      <div className="mt-6 hidden overflow-x-auto rounded-2xl border border-hairline lg:block">
         <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="bg-surface-3 text-xs uppercase tracking-wide text-ink-faint">
             <tr>

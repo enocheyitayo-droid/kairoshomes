@@ -57,7 +57,7 @@ export function ListingsManager() {
             Changes here update the public site immediately.
           </p>
         </div>
-        <Button onClick={openAdd}>
+        <Button onClick={openAdd} className="w-full sm:w-auto">
           <Plus className="h-4 w-4" /> Add new listing
         </Button>
       </div>
@@ -81,7 +81,64 @@ export function ListingsManager() {
         </Select>
       </div>
 
-      <div className="mt-6 overflow-x-auto rounded-2xl border border-hairline">
+      {/* Cards on phones and small tablets, the full table from lg up. */}
+      <div className="mt-6 space-y-3 lg:hidden">
+        {filtered.map((listing) => (
+          <div key={listing.id} className="rounded-2xl border border-hairline bg-surface-2 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{listing.title}</p>
+                <p className="truncate text-xs text-ink-muted">{listing.location}</p>
+              </div>
+              <ListingStatusBadge status={listing.status} />
+            </div>
+
+            <p className="mt-3 font-display text-lg">{formatPrice(listing.price)}</p>
+            <p className="mt-1 text-xs text-ink-muted">
+              {listing.beds} bd &middot; {listing.baths} ba &middot;{" "}
+              {listing.sqft.toLocaleString()} sqft
+            </p>
+
+            <div className="mt-4 flex items-center gap-2 border-t border-hairline pt-3">
+              <button
+                onClick={() => toggleFeatured(listing.id)}
+                className={cn(
+                  "flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-colors",
+                  listing.featured
+                    ? "text-accent"
+                    : "text-ink-faint hover:bg-surface-3 hover:text-ink"
+                )}
+              >
+                <Star className="h-4 w-4" fill={listing.featured ? "currentColor" : "none"} />
+                {listing.featured ? "Featured" : "Feature"}
+              </button>
+              <div className="ml-auto flex items-center gap-1">
+                <button
+                  onClick={() => openEdit(listing)}
+                  aria-label={`Edit ${listing.title}`}
+                  className="rounded-full p-2.5 text-ink-muted hover:bg-surface-3 hover:text-ink"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => handleDelete(listing)}
+                  aria-label={`Delete ${listing.title}`}
+                  className="rounded-full p-2.5 text-ink-muted hover:bg-red-500/10 hover:text-red-500"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+        {filtered.length === 0 && (
+          <p className="rounded-2xl border border-hairline bg-surface-2 px-5 py-10 text-center text-sm text-ink-muted">
+            No listings match those filters.
+          </p>
+        )}
+      </div>
+
+      <div className="mt-6 hidden overflow-x-auto rounded-2xl border border-hairline lg:block">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="bg-surface-3 text-xs uppercase tracking-wide text-ink-faint">
             <tr>

@@ -77,6 +77,87 @@ function OrderRow({
   );
 }
 
+/**
+ * The same order as a stacked card, for screens too narrow for the table.
+ * A table of eight columns can only be read on a phone by scrolling sideways,
+ * which hides the column headers that give the numbers meaning; a card keeps
+ * every value next to its own label.
+ */
+function OrderCard({
+  order,
+  listingTitle,
+  onOpen,
+  onStatusChange,
+  saving,
+}: {
+  order: DashboardOrder;
+  listingTitle: string;
+  onOpen: () => void;
+  onStatusChange: (status: OrderStatus) => void;
+  saving: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-hairline bg-surface-2 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-medium">{order.clientName}</p>
+          <p className="truncate text-xs text-ink-muted">{order.clientEmail}</p>
+        </div>
+        <SourceTag source={order.source} className="shrink-0" />
+      </div>
+
+      <p className="mt-3 break-all font-mono text-[11px] text-ink-faint">{order.reference}</p>
+
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        <div className="min-w-0">
+          <dt className="text-[11px] uppercase tracking-wide text-ink-faint">Property</dt>
+          <dd className="mt-0.5 truncate">{listingTitle}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[11px] uppercase tracking-wide text-ink-faint">Type</dt>
+          <dd className="mt-0.5 truncate">{order.type}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[11px] uppercase tracking-wide text-ink-faint">Scheduled</dt>
+          <dd className="mt-0.5 text-xs text-ink-muted">{formatDateTime(order.scheduledDate)}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[11px] uppercase tracking-wide text-ink-faint">Payment</dt>
+          <dd className="mt-0.5">
+            {order.paymentStatus ? (
+              <PaymentStatusBadge status={order.paymentStatus} />
+            ) : (
+              <span className="text-xs text-ink-faint">&mdash;</span>
+            )}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 flex items-center gap-3">
+        <Select
+          aria-label="Order status"
+          value={order.status}
+          disabled={saving}
+          onChange={(e) => onStatusChange(e.target.value as OrderStatus)}
+          className="flex-1 py-2 text-xs disabled:opacity-50"
+        >
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </Select>
+        <button
+          onClick={onOpen}
+          className="shrink-0 rounded-xl border border-hairline px-3 py-2 text-xs font-medium text-ink hover:border-accent hover:text-accent"
+        >
+          Details
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function OrdersTab({ bookings }: { bookings: BookingRow[] }) {
   const storeOrders = useKairosStore((s) => s.orders);
   const listings = useKairosStore((s) => s.listings);
@@ -212,7 +293,26 @@ export function OrdersTab({ bookings }: { bookings: BookingRow[] }) {
         </Select>
       </div>
 
-      <div className="mt-6 overflow-x-auto rounded-2xl border border-hairline">
+      {/* Cards on phones and small tablets, the full table from lg up. */}
+      <div className="mt-6 space-y-3 lg:hidden">
+        {filtered.map((order) => (
+          <OrderCard
+            key={`${order.source}:${order.key}`}
+            order={order}
+            listingTitle={titleFor(order)}
+            saving={pending && savingKey === order.key}
+            onStatusChange={(next) => handleStatusChange(order, next)}
+            onOpen={() => setActive(order)}
+          />
+        ))}
+        {filtered.length === 0 && (
+          <p className="rounded-2xl border border-hairline bg-surface-2 px-5 py-10 text-center text-sm text-ink-muted">
+            No orders match those filters.
+          </p>
+        )}
+      </div>
+
+      <div className="mt-6 hidden overflow-x-auto rounded-2xl border border-hairline lg:block">
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead className="bg-surface-3 text-xs uppercase tracking-wide text-ink-faint">
             <tr>
