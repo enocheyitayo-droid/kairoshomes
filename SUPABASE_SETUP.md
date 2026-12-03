@@ -43,7 +43,7 @@ Total time: ~5 minutes.
 
    ```
    NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxxxxxx.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGc...your-anon-key-here...
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=eyJhbGc...your-publishable-key-here...
    ```
 
 3. Restart your dev server (`npm run dev` — kill it with Ctrl+C and start again;
@@ -60,7 +60,7 @@ Total time: ~5 minutes.
 2. Add both variables, one at a time:
    - Name: `NEXT_PUBLIC_SUPABASE_URL`, Value: your project URL, Environments:
      check all three (Production, Preview, Development), click **Save**.
-   - Name: `NEXT_PUBLIC_SUPABASE_ANON_KEY`, Value: your anon key, Environments:
+   - Name: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, Value: your publishable (anon) key, Environments:
      all three, **Save**.
 3. **Important:** env var changes do NOT retroactively redeploy. Go to
    **Deployments** → open the latest one → three-dot menu → **Redeploy**.
@@ -114,26 +114,56 @@ stays put for whenever you flip it back on.
 
 ---
 
-## Dashboard password gate
+## Dashboard admin login
 
-To require a password on `/dashboard`, add one more env var alongside the
-Supabase ones:
+`/dashboard` is protected by **real Supabase Auth** (email + password). There
+is no password environment variable: the password lives in Supabase, is
+hashed there, and is never shipped to the browser.
+
+### 1. Create your admin user
+
+In your Supabase dashboard: **Authentication -> Users -> Add user**.
+
+- Enter the admin email and a strong password.
+- Tick **Auto Confirm User** (otherwise the account cannot sign in until the
+  confirmation email is clicked).
+
+### 2. Lock the dashboard to that address
+
+Add this env var locally in `.env.local` and on Vercel:
 
 ```
-NEXT_PUBLIC_DASHBOARD_PASSWORD=choose-something-not-guessable
+ADMIN_EMAILS=you@yourdomain.com
 ```
 
-With this set, visiting `/dashboard` shows a login prompt; a correct password
-is remembered for the browser tab until you close it. Leave the variable
-unset to keep the dashboard open (demo mode).
+Comma-separate to allow several admins. It is **server-only** -- do not give
+it a `NEXT_PUBLIC_` prefix, or the list leaks into the browser bundle.
 
-**Security caveat.** Because this is a `NEXT_PUBLIC_*` var, it ships in the
-browser JS bundle, so anyone who inspects the source can read it. This is a
-"soft" gate that keeps casual visitors and search engines out of your demo
-dashboard — **not real auth**. For production, replace it with Supabase Auth
-(email/password, magic link, or OAuth) and tighten the RLS write policies in
-`supabase/schema.sql` to `TO authenticated` only. The template is at the
-bottom of that file.
+> If `ADMIN_EMAILS` is left blank, **any** authenticated Supabase user can
+> open the dashboard. Set it before enabling public sign-ups of any kind.
+
+### 3. Sign in
+
+Go to `/dashboard`. You are redirected to `/login`, you sign in, and you land
+back on the dashboard. "Sign out" is in the dashboard header.
+
+### How it is enforced
+
+- `src/proxy.ts` refreshes the session cookie and bounces signed-out visitors
+  early (an optimistic check, per the Next.js auth guide).
+- `src/lib/auth/dal.ts` makes the real decision with `supabase.auth.getUser()`,
+  which revalidates the token against Supabase on every render, then checks
+  the `ADMIN_EMAILS` allowlist.
+- The check runs in `app/dashboard/page.tsx` (a Server Component), **not** in
+  a layout -- layouts do not re-render on navigation and cannot stop child
+  segments from rendering.
+- Sessions are httpOnly cookies, so the token is not readable from JavaScript.
+
+### Recommended next step
+
+Tighten the RLS write policies in `supabase/schema.sql` to `TO authenticated`
+only, so the database rejects writes from anyone who is not signed in. The
+template is at the bottom of that file.
 
 ---
 

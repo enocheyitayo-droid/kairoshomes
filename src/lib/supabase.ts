@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/lib/auth/config";
 
 /**
  * Supabase integration layer.
@@ -8,7 +9,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * Design goal: the app runs perfectly WITHOUT Supabase keys set — in that
  * case everything stays in the local zustand store exactly as it does today
  * (demo mode). The moment valid NEXT_PUBLIC_SUPABASE_URL and
- * NEXT_PUBLIC_SUPABASE_ANON_KEY env vars are configured (locally in
+ * NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY env vars are configured (locally in
  * .env.local, or in Vercel's project env vars for a deployment), the app
  * switches to:
  *   - uploading real images to Supabase Storage (bucket: kairos-images) and
@@ -20,8 +21,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * No code changes needed to flip between modes — only env vars.
  */
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const SUPABASE_ANON_KEY = SUPABASE_PUBLISHABLE_KEY;
 
 export const IMAGE_BUCKET = "kairos-images";
 
